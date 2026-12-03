@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "supplements": {
+    "css-render@0.15.14": {
+      "file": "css-render-0.15.14-LICENSE.txt",
+      "source": "https://github.com/07akioni/css-render/blob/4fd3b95ecedb17bffafabc00e93ce6eab843e716/LICENSE",
+      "kind": "verbatim-upstream-license"
+    },
+    "vdirs@0.1.8": {
+      "file": "vdirs-0.1.8-NOTICE.txt",
+      "metadata": "vdirs-0.1.8-package.json",
+      "packageJsonSha256": "b85d094321ef6404248ae11689005484fcffb646bb3b3afe1348337f98f13761",
+      "upstreamReview": "https://github.com/07akioni/vdirs/tree/8a95663e628030c6d014b8a3aa51df3c267e739b",
+      "kind": "declared-MIT-with-supplemental-reference",
+      "limitation": "No upstream LICENSE or copyright notice supplied; no 0.1.8 source tag mapping asserted."
+    },
+    "@css-render/plugin-bem@0.15.14": {
+      "file": "css-render-0.15.14-LICENSE.txt",
+      "source": "https://github.com/07akioni/css-render/blob/4fd3b95ecedb17bffafabc00e93ce6eab843e716/LICENSE",
+      "kind": "verbatim-upstream-license",
+      "packageSource": "https://github.com/07akioni/css-render/blob/4fd3b95ecedb17bffafabc00e93ce6eab843e716/packages/plugin-bem/package.json"
+    },
+    "@css-render/vue3-ssr@0.15.14": {
+      "file": "css-render-0.15.14-LICENSE.txt",
+      "source": "https://github.com/07akioni/css-render/blob/4fd3b95ecedb17bffafabc00e93ce6eab843e716/LICENSE",
+      "kind": "verbatim-upstream-license",
+      "packageSource": "https://github.com/07akioni/css-render/blob/4fd3b95ecedb17bffafabc00e93ce6eab843e716/packages/vue3-ssr/package.json"
+    }
+  }
+}

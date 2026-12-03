@@ -26,6 +26,7 @@ import {
   Square,
 } from "lucide-vue-next";
 import { api } from "../api/tauri";
+import { copyLogText } from "../api/browser-capabilities";
 import type { ManagedServiceItem } from "../types/hardware";
 
 const emit = defineEmits<{
@@ -215,8 +216,7 @@ async function fetchLogs() {
 async function copyLogs() {
   if (logLines.value.length === 0) return;
   try {
-    await navigator.clipboard.writeText(logLines.value.join("\n"));
-    message.success("已复制日志到剪贴板");
+    message.success(await copyLogText(logLines.value.join("\n")));
   } catch {
     message.warning("复制失败，请手动选中文本");
   }

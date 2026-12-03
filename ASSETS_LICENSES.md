@@ -7,7 +7,7 @@
 **上游仓库地址：** `https://github.com/CyberNova2333/mechrevo-linux-control`  
 **所对应的仓库版本及发行物：** `main` 分支（基于提交 `a833255` 及本次 v1.6.7-r4 合规更新工作树）  
 **记录覆盖范围及尚未核实部分：** 已核实本仓库全部受 Git 跟踪源码，包括 `iteglow/`（源自 Jean Elsner 的 MIT 键盘灯效控制实现及 CyberNova 扩展）、3 个独立 Linux 内核模块 C 源码文件（`GPL-2.0-only`，独立 `.ko` 不与用户态链接，已补齐 `licenses/GPL-2.0.txt`）、`research/firmware-link-20261115/nvidia-source/` 中 2 个 NVIDIA MIT 参考源码文件，以及仓内图标与审计截图。未核实范围：宿主 Linux 发行版提供的 GTK4/Adwaita/BlueZ/Python 运行库与 Linux 内核头文件（不随本仓库分发）。  
-**清单最后更新日期：** `2026-12-01`  
+**清单最后更新日期：** `2026-12-03`
 **配套附加条款：** [中文完整文本](./LICENSE-ADDITIONAL_TERMS-zh-CN.md)；[英文参考译文](./LICENSE-ADDITIONAL_TERMS-en.md)；[工程实施指南](./IMPLEMENTATION-GUIDE.zh-en.md)
 
 > **填写状态：本清单已依据本仓库实际文件、Git 提交历史与各上游/字体原始许可文本核实填写。** 四个分区的排列与配套附加条款 v1.6.7-r4 第 3.2、7.1 款一致；本清单如实记录已核实范围与未覆盖范围，不扩大或缩减任何上游有效许可证授予的权利，也不以列名方式向第三方材料追加限制。
@@ -74,6 +74,16 @@
 | --- | --- | --- | --- | --- | --- |
 | `C-01`；iteglow（键盘灯效控制基础实现） | 直接引入并扩展的第三方源码组件（无上游 Git 历史） | `iteglow/`（核心基础文件 `src/iteglow/{__init__,__main__,cli,devices,effects}.py` 等） | https://github.com/JeanElsner/iteglow | Jean Elsner（`Copyright (c) 2026 Jean Elsner`，见 `iteglow/LICENSE`） | 已核实 `iteglow/LICENSE` 原文保留完整；CyberNova 扩展与修改部分在对应文件头明示分层归属 |
 | `C-02`；NVIDIA open-gpu-kernel-modules 参考片段 | 研究参考源码文件（静态摘录，不编入生产程序） | `research/firmware-link-20261115/nvidia-source/client_resource.c`、`ctrl0000system.h` | https://github.com/NVIDIA/open-gpu-kernel-modules | NVIDIA CORPORATION & AFFILIATES（`Copyright (c) 1993-2025` / `2005-2025 NVIDIA CORPORATION & AFFILIATES`） | 已核实文件头部均带完整 `SPDX-License-Identifier: MIT` 与 MIT 许可全文；仅存放在 `research/` 作协议研究参考 |
+
+### 公开界面样例的依赖与使用范围
+
+2026-12-03 新增的公开样例直接复用 `ui-tauri/` 真实界面，第一方新增适配器、样例数据、构建/验证脚本与文档按本项目第一方许可提供；ChatGPT（现有 `T-03`）在维护者授权下辅助实现与审查，不视为独立权利主体。未新增生产依赖或字体文件，不分发 Tauri、原生守护、内核、研究目录或真实设备数据。
+
+构建从实际浏览器模块图产生 `runtime-dependencies.json`，将精确依赖版本的完整 LICENSE/COPYING/NOTICE 保留为 `THIRD_PARTY_NOTICES.txt`。本轮冻结依赖包括 Vue 3.5.46 及其 runtime/reactivity/shared、Naive UI 2.45.3、Lucide Vue 0.511.0、css-render 及两个插件 0.15.14、ResizeObserver 3.4.0、async-validator 4.2.5、date-fns 4.4.0、date-fns-tz 3.2.0、evtd 0.2.4、lodash-es 4.18.1、seemly 0.3.10、treemate 0.3.11、vdirs 0.1.8、vooks 0.2.12、vueuc 0.4.66 和 @emotion/hash 0.8.0。Lucide 原文保留 ISC 及 Feather/MIT 来源版权声明；ResizeObserver 保留 Apache-2.0；其余按各包实际 MIT 声明及完整原文。上述第三方材料均为 [附加条款：不适用（遵循原上游许可证）]。
+
+已核实 css-render 0.15.14、@css-render/plugin-bem 0.15.14 和 @css-render/vue3-ssr 0.15.14 npm 包遗漏许可文件，补入上游同版本 tag commit `4fd3b95ecedb17bffafabc00e93ce6eab843e716` 的完整根 MIT 原文；具体 package.json 来源和原文位置见 [补充索引](licenses/public-demo/sources.json)。vdirs 0.1.8 包只声明 MIT/author 07akioni、未附 LICENSE 或 copyright；[原包 metadata](licenses/public-demo/vdirs-0.1.8-package.json) 按 SHA-256 精确绑定，[说明与标准 MIT 补充参考文本](licenses/public-demo/vdirs-0.1.8-NOTICE.txt) 如实记录缺失状态，不编造版权年份/主体或 0.1.8 源码 tag。该例外只适用于完全相同的包 metadata；其他缺失继续拒绝构建。
+
+Playwright Core `1.66.0-alpha-2026-11-18`（Microsoft Corporation，Apache-2.0，原 LICENSE/NOTICE 保留在测试安装包）仅用于维护者/CI 临时真实浏览器验收，不进入生产锁文件和公开站点。Vite、TypeScript、pnpm 等构建工具不随浏览器产物分发。
 
 ### 3.2 原始许可、本地修改与组合边界
 

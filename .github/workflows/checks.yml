@@ -125,6 +125,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm build
+          node --test ../tests/public-demo.test.mjs
 
       - name: Rust 单元测试（全部 Crate）
         run: |

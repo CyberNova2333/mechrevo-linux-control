@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md. */
+html, body, #app { height: auto; min-height: 100%; overflow: auto; user-select: auto; }
+.demo-shell { min-height: 100dvh; display: flex; flex-direction: column; }
+.demo-banner { display: flex; gap: 24px; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border-strong); background: var(--bg-card); }
+.demo-banner strong { color: var(--accent-cyan); font-size: 17px; }
+.demo-banner p { margin: 5px 0; max-width: 950px; line-height: 1.6; }
+.demo-banner span { color: var(--ink-secondary); font-size: 12px; }
+.demo-links { display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 12px; flex-shrink: 0; max-width: 320px; }
+.demo-links button { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--ink-primary); background: var(--bg-well); cursor: pointer; font: inherit; }
+.demo-shell a { color: var(--accent-cyan); text-underline-offset: 3px; }
+.demo-feedback { position: sticky; top: 0; z-index: 100; padding: 9px 24px; background: var(--bg-card); border-bottom: 1px solid var(--border-strong); color: var(--ink-secondary); font-size: 13px; }
+.demo-application { flex: 1; min-width: 0; }
+.demo-application .shell-root { width: 100%; height: calc(100dvh - 170px); min-height: 650px; }
+.demo-footer { padding: 16px 24px; line-height: 1.8; font-size: 12px; color: var(--ink-secondary); background: var(--bg-card); }
+@media (max-width: 900px) {
+  .demo-banner { flex-direction: column; gap: 12px; padding: 14px; }
+  .demo-links { max-width: none; }
+  .demo-feedback { padding: 9px 14px; }
+  .demo-application .shell-root { height: auto; min-height: 700px; }
+  .demo-application .n-layout, .demo-application .n-layout-scroll-container { height: auto !important; overflow: visible !important; }
+  .demo-application .shell-root > .n-layout-scroll-container { display: block !important; }
+  .demo-application .n-layout-sider { width: 100% !important; max-width: none !important; height: auto !important; flex-basis: auto !important; }
+  .demo-application .sider-inner { height: auto; padding: 8px; }
+  .demo-application .brand-header, .demo-application .sider-spacer, .demo-application .sider-hardware-card { display: none; }
+  .demo-application .n-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .demo-application .n-menu-item { margin: 0; }
+  .demo-application .n-menu-item-content { padding-left: 8px !important; }
+  .demo-application .n-menu-item-content-header { font-size: 12px; }
+  .demo-application .n-menu-item-content__icon { margin-right: 5px !important; width: 18px !important; }
+  .demo-application .app-topbar { height: auto; flex-wrap: wrap; padding: 12px; gap: 10px; }
+  .demo-application .topbar-sub { display: none; }
+  .demo-application .topbar-right { flex-wrap: wrap; gap: 8px; }
+  .demo-application .workspace-body { height: auto; padding: 12px; overflow: visible; }
+  .demo-application .grid-2, .demo-application .grid-3, .demo-application .grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .demo-application .n-card { min-width: 0; }
+  .demo-application .n-card__content { padding: 14px; }
+  .demo-application .ccu-field-row { flex-wrap: wrap; gap: 8px; }
+  .demo-application .ccu-field-row > * { max-width: 100%; }
+  .n-drawer { max-width: 100vw !important; }
+  .demo-footer { padding: 14px; }
+}

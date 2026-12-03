@@ -34,6 +34,7 @@ import {
   Sun,
 } from "lucide-vue-next";
 import { api } from "./api/tauri";
+import { preferences } from "./api/browser-capabilities";
 import {
   mechrevoDarkThemeOverrides,
   mechrevoLightThemeOverrides,
@@ -105,7 +106,7 @@ const MODE_BADGE: Record<string, { label: string; color: string }> = {
 
 function loadSavedThemePref(): ThemePreference {
   try {
-    const v = localStorage.getItem(THEME_STORAGE_KEY);
+    const v = preferences.getItem(THEME_STORAGE_KEY);
     if (v === "light" || v === "dark" || v === "system") return v;
   } catch {
     // ignore storage errors
@@ -115,7 +116,7 @@ function loadSavedThemePref(): ThemePreference {
 
 function initialBrowserTheme(): ResolvedTheme {
   try {
-    const cached = localStorage.getItem(OS_THEME_CACHE_KEY);
+    const cached = preferences.getItem(OS_THEME_CACHE_KEY);
     if (cached === "dark" || cached === "light") return cached;
   } catch {
     // ignore storage errors
@@ -173,7 +174,7 @@ function selectThemePref(next: string | number) {
   if (next === "system" || next === "light" || next === "dark") {
     themePref.value = next;
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
+      preferences.setItem(THEME_STORAGE_KEY, next);
     } catch {
       // ignore storage errors
     }
@@ -308,7 +309,7 @@ async function pollOsTheme() {
     if (detected === "dark" || detected === "light") {
       osTheme.value = detected;
       try {
-        localStorage.setItem(OS_THEME_CACHE_KEY, detected);
+        preferences.setItem(OS_THEME_CACHE_KEY, detected);
       } catch {
         // ignore storage errors
       }

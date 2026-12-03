@@ -17,6 +17,12 @@
 
 面向机械革命 **YAOSHI Series (`XxAF55xx` / BIOS `N.1.33MRO91`)** 的完整 Linux 本地硬件控制中心、外置蓝牙水冷控制栈、EC/WMI 固件性能调校与 NVIDIA/ACPI 休眠修复套件。
 
+## 浏览器界面样例
+
+[打开公开样例](https://mechrevo-linux-control.cbnv.me/) · [样例与发布说明](docs/public-demo.md)
+
+复用本项目真实 Vue/Naive UI 六页界面，使用原创固定设备、温度、灯光、情景和服务数据。界面操作只改变本页内存，刷新即重置；不连接硬件、扫描蓝牙、运行系统命令或读取个人文件。真实电脑控制仍需按下方说明安装原生应用。页面保留源码和项目/第三方许可入口。
+
 ## 核心功能模块
 
 ### 1. Tauri 2 桌面控制中心与原生 Rust CLI (`ui-tauri/` + `iteglow-cli/`)
