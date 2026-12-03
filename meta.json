@@ -58,5 +58,12 @@
   "additionalTermsConsent": {
     "CyberNova": true
   },
-  "updatedAt": "2026-11-27"
+  "updatedAt": "2026-12-03",
+  "demoUrl": "https://mechrevo-linux-control.cbnv.me/",
+  "demoMode": "sandbox",
+  "demoLabel": {
+    "zh": "样例演示：设备控制界面",
+    "en": "Sample demo: device controls"
+  },
+  "docsUrl": "https://github.com/CyberNova2333/mechrevo-linux-control#readme"
 }
