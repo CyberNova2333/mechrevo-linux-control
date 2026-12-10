@@ -1,5 +1,8 @@
 # 狂暴调度后端候选
 
+> 注：生产部署入口是 `system-daemon/` 中的原生 Rust 二进制；本文件描述的 Python 实现保留为离线模型/测试参考，不建议作为新部署路径。
+
+
 本目录包含 Python 标准库守护进程、root 控制客户端、驱动生命周期入口和离线测试；源码本身不安装或启用服务，实机部署与验收状态见仓库主 README。驱动源在 `mechrevo-turbo-driver/`，现有 profile helper 集成由主任务维护。
 
 ## 职责与互斥
@@ -22,10 +25,10 @@
 
 本机曾在休眠恢复后出现ACPI表指针损坏，因此仅在select前检查并不足够：内核bridge持有的旧ACPI handle必须在睡眠前消失。`mechrevo-turbo-lifecycle`只开放`prepare|pre|post`，不提供档位或寄存器操作。
 
-- 主服务 `ExecCondition` 要求powerd已active，不替用户启动powerd。`ExecStartPre ... prepare`先检查精确DMI/内核、root验收清单和磁盘驱动哈希，再检查当前ACPI健康，最后才modprobe并核验loaded srcversion；不使用modules-load盲加载。
-- 睡眠`pre`记录原服务是否运行和当前验收哈希，请求suspend归还，停止daemon使FD关闭，卸载bridge并确认模块已消失。即使daemon原本不运行，也清理残留模块。任何无法停止/卸载的情况都失败，sleep unit使用`RequiredBy=sleep.target`使该错误阻止睡眠。必须同时启用此unit；主服务的`Also=`已声明这一关系。
-- `pre`在profile-sleep和powerd-sleep之前执行，逆序停止时powerd-sleep的`post`先排队恢复powerd。turbo的`post`重新检查ACPI、启动身份和原驱动哈希，只为睡前原本运行的daemon排队启动；主服务的`After=nvidia-powerd.service`等待其已排队的恢复，若powerd仍停止则ExecCondition跳过。新daemon始终inactive，用户需重新选择子模式。
-- `/run/mechrevo-turbo-sleep.json`是root:0600的原子恢复记录。重复pre保留最初运行意图；睡眠中拒绝启动，ACPI失败或身份/哈希变化保留失败记录且不加载模块。单独lifecycle锁串行化这些阶段，prepare最多等3秒允许post排队交接，不重试已执行的生命周期操作。
+- 主服务 `ExecCondition` 要求powerd已active，不替用户启动powerd。`ExecStartPre ... prepare`先检查精确DMI/内核系列、root验收清单和驱动源码版本，再检查当前ACPI健康，最后才modprobe并核验loaded srcversion；不使用modules-load盲加载。
+- 睡眠`pre`记录原服务是否运行和当前验收源码版本，请求suspend归还，停止daemon使FD关闭，卸载bridge并确认模块已消失。即使daemon原本不运行，也清理残留模块。任何无法停止/卸载的情况都失败，sleep unit使用`RequiredBy=sleep.target`使该错误阻止睡眠。必须同时启用此unit；主服务的`Also=`已声明这一关系。
+- `pre`在profile-sleep和powerd-sleep之前执行，逆序停止时powerd-sleep的`post`先排队恢复powerd。turbo的`post`重新检查ACPI、启动身份和原驱动源码版本，只为睡前原本运行的daemon排队启动；主服务的`After=nvidia-powerd.service`等待其已排队的恢复，若powerd仍停止则ExecCondition跳过。新daemon始终inactive，用户需重新选择子模式。
+- `/run/mechrevo-turbo-sleep.json`是root:0600的原子恢复记录。重复pre保留最初运行意图；睡眠中拒绝启动，ACPI失败或身份/源码版本变化保留失败记录且不加载模块。单独lifecycle锁串行化这些阶段，prepare最多等3秒允许post排队交接，不重试已执行的生命周期操作。
 
 生命周期离线测试覆盖这些顺序与失败分支；另已完成真实active quiet→pre卸载→post加载的排练，最终服务恢复但策略inactive，尚未执行真实休眠。两unit已enabled并确认sleep.target的Requires关系。内核驱动的PM回调仍作为额外恢复保护；健康检查失败时保持驱动/daemon停止，需正常重启排除损坏表指针后再检查。主服务60秒最多启动3次，prepare永久失败不会持续重试或阻塞桌面启动。
 
@@ -53,10 +56,10 @@ UDS `/run/mechrevo-turbo.sock` 为root:0600，另核验 SO_PEERCRED uid0；每�
 
 事务journal `/run/mechrevo-turbo.json` 使用0600原子替换和fsync，第一次硬件写入前记录；含初始状态、最近操作、实际回复和纯调度状态。归还失败保留日志；正常退出和内核已释放后的重新确认才清除。它不是能重放任意EC写入的恢复脚本。
 
-live启动必须同时满足：root；DMI三项完全匹配；内核恰为6.8.0-149-generic；root:0600验收清单；GPU联合预算、lease恢复、实际OEM ACK三个项目都为true；磁盘驱动SHA匹配；已加载模块srcversion与验收文件相符；代码与模型文件root持有且他人不可写。示例清单故意不可用，不代表实机验收成功。
+live启动必须同时满足：root；DMI三项完全匹配；内核位于6.8.x系列；root:0600验收清单；GPU联合预算、lease恢复、实际OEM ACK三个项目都为true；驱动源码版本(srcversion)匹配、模块文件root持有且不可写、vermagic与运行内核一致；已加载模块srcversion与验收文件相符；代码与模型文件root持有且他人不可写。示例清单故意不可用，不代表实机验收成功。
 
-候选部署布局（主任务review及实机验收后再安装）：`/usr/local/libexec/` 下放 helper、daemon、lifecycle三个可执行入口，以及 `mechrevo_turbo_backend.py`、`mechrevo_turbo_lifecycle.py` 和现有纯模型的同版本 `oem_scheduler.py`。所有文件root持有且他人不可写，固定加载路径不读取用户环境。驱动需先经审查构建/验收并安装到当前内核目录，主服务仅受控加载该验收哈希。配置位于 `/etc/mechrevo-turbo-validation.json`。
+生产部署布局：`/usr/local/libexec/` 下的 8 个原生 Rust 二进制、systemd 单元与 drop-in、DKMS 源与 `dkms.conf`、睡眠/NVIDIA 配置，均由发行包 `mechrevo-system-daemon-*.tar.gz` 提供（根目录 `install-system.sh` 一键安装）。验收清单位于 `/etc/mechrevo-turbo-validation.json`（v2，`root:root 0600`），驱动由 DKMS 按目标内核构建并由 Rust 门禁校验 srcversion/vermagic/文件权限。本文件中的 Python 文件仅作为离线模型与测试参考，不再作为部署入口。
 
-源码可直接用 `/usr/bin/python3 system/mechrevo-turbo-helper doctor` 检查；在源码布局下仅回退读取本仓库的纯模型，live门禁仍要求代码root持有。离线测试命令：`/usr/bin/python3 -m unittest discover -s tests -p 'test_turbo*.py' -v`。
+生产 doctor 入口为 `/usr/local/libexec/mechrevo-turbo-helper doctor`；Python 源码仅作离线参考（`/usr/bin/python3 system/mechrevo-turbo-helper doctor` 不再代表部署门禁）。离线测试命令：`/usr/bin/python3 -m unittest discover -s tests -p 'test_turbo*.py' -v`。
 
 显式GAMM兼容实验观察到190/260W预算和130/140W GPU差异；本机实际OEM game support=0xAA，默认路径禁止GAMM。正式CTAF对照中静音约45W CPU+140W GPU、高能约75W CPU+140W GPU，190/260W仍是联合预算而非GPU直接功耗值。新bridge实机combined support=0x55、ON/OFF ACK=0xBB/0xAA，release/FD close/8秒超时均已回读确认拥有位恢复。常驻自动阈值ON/OFF、daemon终止释放、普通档/自定义转场及PM pre/post排练也已验证，证据与未验证范围见[实机资格记录](../research/turbo-qualification-20261115/README.md)；真实睡眠、物理失电仍不能用离线测试代替。

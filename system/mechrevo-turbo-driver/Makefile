@@ -1,5 +1,5 @@
 obj-m += mechrevo_turbo_lease.o
-KDIR ?= /lib/modules/6.8.0-149-generic/build
+KDIR ?= /lib/modules/$(shell uname -r)/build
 
 .PHONY: all clean
 all:

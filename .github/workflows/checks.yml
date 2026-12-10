@@ -120,6 +120,20 @@ jobs:
       - name: 内核租约离线故障注入测试
         run: python3 system/mechrevo-turbo-driver/test_core.py
 
+      - name: 内核模块编译冒烟（6.8 头文件）
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends linux-headers-generic build-essential
+          kdir=$(ls -d /usr/src/linux-headers-*-generic 2>/dev/null | sort -V | tail -1)
+          test -n "$kdir"
+          case "$kdir" in
+            */linux-headers-6.8.*-generic) ;;
+            *) echo "error: expected 6.8 headers, got $kdir" >&2; exit 1 ;;
+          esac
+          make -C system/mechrevo-turbo-driver KDIR="$kdir" W=1
+          modinfo -F vermagic system/mechrevo-turbo-driver/mechrevo_turbo_lease.ko
+
       - name: Vue 3 + Naive UI 前端类型检查与生产构建
         working-directory: ui-tauri
         run: |

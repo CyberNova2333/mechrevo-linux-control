@@ -15,7 +15,7 @@ import time
 
 from mechrevo_turbo_backend import (
     Journal, check_acpi_healthy, check_identity, check_qualification,
-    identity, profile_lock, trusted_file,
+    identity, profile_lock, trusted_file, valid_srcversion,
 )
 
 MODULE = "mechrevo_turbo_lease"
@@ -34,16 +34,20 @@ class Marker(Journal):
             value = json.loads(trusted_file(self.path, private=True))
         except FileNotFoundError:
             return None
-        if (not isinstance(value, dict) or value.get("version") != 1
+        if not isinstance(value, dict):
+            raise RuntimeError("睡眠恢复记录无效；拒绝自动恢复")
+        if value.get("version") == 1:
+            raise RuntimeError(
+                "检测到旧版(v1)睡眠记录；请重启或删除 /run/mechrevo-turbo-sleep.json 后重试")
+        if (value.get("version") != 2
                 or value.get("phase") not in PHASES
                 or type(value.get("was_active")) is not bool
                 or not isinstance(value.get("boot_id"), str)
                 or not isinstance(value.get("identity"), dict)):
             raise RuntimeError("睡眠恢复记录无效；拒绝自动恢复")
-        digest = value.get("driver_sha256")
-        if digest is not None and (not isinstance(digest, str) or len(digest) != 64
-                                   or any(c not in "0123456789abcdef" for c in digest)):
-            raise RuntimeError("睡眠恢复驱动哈希无效")
+        srcver = value.get("driver_srcversion")
+        if srcver is not None and not valid_srcversion(srcver):
+            raise RuntimeError("睡眠恢复驱动源码版本无效")
         return value
 
 
@@ -100,15 +104,15 @@ class Lifecycle:
         # Retrying a failed pre must preserve the original running-service intent.
         # A queued/failed previous resume starts a fresh sleep attempt instead.
         if saved is None or saved["boot_id"] != boot or saved["phase"] in {"resume_queued", "resume_failed"}:
-            saved = {"version": 1, "phase": "preparing", "boot_id": boot,
+            saved = {"version": 2, "phase": "preparing", "boot_id": boot,
                      "identity": self.machine(),
                      "was_active": self.state() in {"active", "reloading", "activating"},
-                     "was_module_loaded": self.loaded(), "driver_sha256": None}
+                     "was_module_loaded": self.loaded(), "driver_srcversion": None}
             try:
-                saved["driver_sha256"] = self.qualification(require_loaded=False)["driver_sha256"]
+                saved["driver_srcversion"] = self.qualification(require_loaded=False)["driver_srcversion"]
             except Exception as error:
                 # Even unqualified or changed code must be shut down before sleep.
-                # The missing saved hash prevents any automatic restart afterward.
+                # The missing saved source version prevents any automatic restart afterward.
                 saved["qualification_error"] = str(error)
         saved["phase"] = "preparing"
         self.marker.save(saved)
@@ -142,8 +146,11 @@ class Lifecycle:
     def validate_resume(self, saved, current, qualified):
         if saved["boot_id"] != self.boot_id() or saved["identity"] != current:
             raise RuntimeError("睡眠前后启动身份或机型已改变，禁止自动恢复")
-        if saved["driver_sha256"] is None or saved["driver_sha256"] != qualified["driver_sha256"]:
-            raise RuntimeError("睡眠前后驱动验收哈希不一致，禁止自动恢复")
+        saved_ver = saved.get("driver_srcversion")
+        qual_ver = qualified.get("driver_srcversion")
+        if not isinstance(saved_ver, str) or not isinstance(qual_ver, str) \
+                or saved_ver.lower() != qual_ver.lower():
+            raise RuntimeError("睡眠前后驱动源码版本不一致，禁止自动恢复")
 
     def post(self):
         """Queue only an originally running service; never recreate a policy."""

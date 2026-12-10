@@ -34,12 +34,18 @@ class MemoryMarker:
 
 class LifecycleTest(unittest.TestCase):
     def setUp(self):
+        def fake_check_identity(value):
+            if value != {"kernel_release": KERNEL, "dmi": dict(DMI)}:
+                raise RuntimeError("机型、BIOS或内核系列与已验证配置不一致")
+        patcher = patch.object(lifecycle, "check_identity", fake_check_identity)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.events = []
         self.marker = MemoryMarker()
         self.active_state, self.loaded = "active", True
         self.boot = "test-boot"
         self.machine = {"kernel_release": KERNEL, "dmi": dict(DMI)}
-        self.digest = "1" * 64
+        self.digest = "1" * 23
         self.acpi_ok, self.evidence_ok, self.loaded_version_ok = True, True, True
         self.fail_suspend, self.fail_stop, self.fail_unload, self.fail_queue = False, False, False, False
 
@@ -56,7 +62,7 @@ class LifecycleTest(unittest.TestCase):
             self.events.append("qualified_loaded" if require_loaded else "qualified_disk")
             if not self.evidence_ok or (require_loaded and not self.loaded_version_ok):
                 raise RuntimeError("unqualified module")
-            return {"driver_sha256": self.digest}
+            return {"driver_srcversion": self.digest}
 
         def run(args, **kwargs):
             self.assertLessEqual(kwargs["timeout"], 20)
@@ -195,9 +201,9 @@ class LifecycleTest(unittest.TestCase):
         self.evidence_ok = False
         self.manager.pre()
         self.assertFalse(self.loaded)
-        self.assertIsNone(self.marker.record["driver_sha256"])
+        self.assertIsNone(self.marker.record["driver_srcversion"])
         self.evidence_ok = True
-        with self.assertRaisesRegex(RuntimeError, "哈希不一致"):
+        with self.assertRaisesRegex(RuntimeError, "源码版本不一致"):
             self.manager.post()
         self.assertNotIn("queue_start", self.events)
 
@@ -212,7 +218,7 @@ class LifecycleTest(unittest.TestCase):
                 elif field == "boot":
                     self.boot = "different-boot"
                 else:
-                    self.digest = "2" * 64
+                    self.digest = "2" * 23
                 with self.assertRaises(RuntimeError):
                     self.manager.post()
                 self.assertNotIn("queue_start", self.events)
@@ -274,6 +280,17 @@ class LifecycleTest(unittest.TestCase):
             with self.assertRaises(BlockingIOError):
                 lifecycle.main("prepare")
             manager.return_value.prepare.assert_called_once_with()
+
+
+
+class MarkerSchemaTest(unittest.TestCase):
+    def test_v1_marker_is_rejected_with_explicit_message(self):
+        record = {"version": 1, "phase": "quiesced", "boot_id": "b",
+                  "identity": {}, "was_active": False}
+        with patch.object(lifecycle, "trusted_file",
+                          lambda *_a, **_k: lifecycle.json.dumps(record).encode()):
+            with self.assertRaisesRegex(RuntimeError, r"旧版\(v1\)"):
+                lifecycle.Marker(path=Path("/nonexistent-marker")).load()
 
 
 if __name__ == "__main__":

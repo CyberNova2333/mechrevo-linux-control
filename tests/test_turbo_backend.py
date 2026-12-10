@@ -35,7 +35,7 @@ class MemoryJournal:
 
 class Bridge:
     def __init__(self):
-        self.value = dict(abi=1, active=False, standard_turbo=True, round_adapter=True,
+        self.value = dict(abi=1, read_rc=0, active=False, standard_turbo=True, round_adapter=True,
                           return_present=False, recovery_needed=False, combined_supported=True,
                           game_supported=True, sequence=0, last_rc=0, cstm=0, gatm=0,
                           variant="extreme", last_ack=None, stop_reason="none", regs={"728": 0, "741": 128})
@@ -334,17 +334,26 @@ class LeaseTest(unittest.TestCase):
 
 
 class ProtocolTest(unittest.TestCase):
+    def setUp(self):
+        patcher = patch.object(backend.platform, "release", return_value="6.8.0-155-generic")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_preload_qualification_keeps_hash_and_evidence_gates_without_loaded_handle(self):
         module = b"test-qualified-module"
-        manifest = {"version": 1, "identity": {"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)},
-                    "driver_sha256": backend.hashlib.sha256(module).hexdigest(),
+        manifest = {"version": 2, "identity": {"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)},
+                    "driver_srcversion": "1EE06D31CAD01E28C1F49E2",
                     "combined_budget_verified": True, "lease_recovery_verified": True, "oem_ack_verified": True}
         def trusted(path, **_kwargs):
             if path == backend.QUALIFICATION:
                 return backend.json.dumps(manifest).encode()
             return module
         def run(argv, **_kwargs):
-            return SimpleNamespace(stdout="/test/qualified.ko" if "-n" in argv else "qualified-srcversion")
+            if "-n" in argv:
+                return SimpleNamespace(stdout="/test/qualified.ko")
+            if "vermagic" in argv:
+                return SimpleNamespace(stdout="6.8.0-155-generic SMP preempt mod_unload")
+            return SimpleNamespace(stdout="1EE06D31CAD01E28C1F49E2")
         with patch.object(backend, "trusted_file", trusted), patch.object(backend.subprocess, "run", run), \
                 patch.object(Path, "read_text", side_effect=AssertionError("must not read absent module")):
             self.assertEqual(backend.check_qualification(require_loaded=False), manifest)
@@ -352,19 +361,23 @@ class ProtocolTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 backend.check_qualification(require_loaded=False)
             manifest["oem_ack_verified"] = True
-            manifest["driver_sha256"] = "0" * 64
-            with self.assertRaisesRegex(RuntimeError, "驱动文件"):
+            manifest["driver_srcversion"] = "deadbeef"
+            with self.assertRaisesRegex(RuntimeError, "驱动源码版本"):
                 backend.check_qualification(require_loaded=False)
 
     def test_postload_qualification_requires_loaded_srcversion_match(self):
         module = b"test-qualified-module"
-        manifest = {"version": 1, "identity": {"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)},
-                    "driver_sha256": backend.hashlib.sha256(module).hexdigest(),
+        manifest = {"version": 2, "identity": {"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)},
+                    "driver_srcversion": "1EE06D31CAD01E28C1F49E2",
                     "combined_budget_verified": True, "lease_recovery_verified": True, "oem_ack_verified": True}
         def trusted(path, **_kwargs):
             return backend.json.dumps(manifest).encode() if path == backend.QUALIFICATION else module
         def run(argv, **_kwargs):
-            return SimpleNamespace(stdout="/test/qualified.ko" if "-n" in argv else "qualified-srcversion")
+            if "-n" in argv:
+                return SimpleNamespace(stdout="/test/qualified.ko")
+            if "vermagic" in argv:
+                return SimpleNamespace(stdout="6.8.0-155-generic SMP preempt mod_unload")
+            return SimpleNamespace(stdout="1EE06D31CAD01E28C1F49E2")
         with patch.object(backend, "trusted_file", trusted), patch.object(backend.subprocess, "run", run), \
                 patch.object(Path, "read_text", return_value="unexpected-srcversion"):
             with self.assertRaisesRegex(RuntimeError, "已加载驱动"):
@@ -441,6 +454,45 @@ class ProtocolTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "非可信socket"):
                     backend.prepare_socket(path)
             self.assertEqual(path.read_text(), "must survive")
+
+
+
+class IdentityGateTest(unittest.TestCase):
+    def setUp(self):
+        patcher = patch.object(backend.platform, "release", return_value="6.8.0-155-generic")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_identity_accepts_series_and_full_release(self):
+        backend.check_identity({"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)})
+        backend.check_identity({"kernel_release": "6.8.0-155-generic", "dmi": dict(backend.DMI)})
+        with self.assertRaises(RuntimeError):
+            backend.check_identity({"kernel_release": "6.9", "dmi": dict(backend.DMI)})
+        with self.assertRaises(RuntimeError):
+            backend.check_identity({"kernel_release": backend.KERNEL, "dmi": {}})
+
+    def test_srcversion_format_is_enforced(self):
+        manifest = {"version": 2,
+                    "identity": {"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)},
+                    "driver_srcversion": "not-a-hex-srcversion",
+                    "combined_budget_verified": True, "lease_recovery_verified": True,
+                    "oem_ack_verified": True}
+        with patch.object(backend, "trusted_file",
+                          lambda *_a, **_k: backend.json.dumps(manifest).encode()):
+            with self.assertRaisesRegex(RuntimeError, "源码版本无效"):
+                backend.check_qualification(require_loaded=False)
+
+    def test_modinfo_failure_maps_to_chinese_error(self):
+        manifest = {"version": 2,
+                    "identity": {"kernel_release": backend.KERNEL, "dmi": dict(backend.DMI)},
+                    "driver_srcversion": "1EE06D31CAD01E28C1F49E2",
+                    "combined_budget_verified": True, "lease_recovery_verified": True,
+                    "oem_ack_verified": True}
+        with patch.object(backend, "trusted_file",
+                          lambda *_a, **_k: backend.json.dumps(manifest).encode()), \
+                patch.object(backend.subprocess, "run", side_effect=OSError("boom")):
+            with self.assertRaisesRegex(RuntimeError, "查询内核驱动信息失败"):
+                backend.check_qualification(require_loaded=False)
 
 
 if __name__ == "__main__":

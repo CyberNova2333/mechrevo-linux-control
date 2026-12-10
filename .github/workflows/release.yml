@@ -124,7 +124,7 @@ jobs:
           | \`iteglow-control_${ASSET_VERSION}_amd64.deb\` | Debian / Ubuntu 24.04+ | \`mechrevo-control-gui\`、\`iteglow\` CLI、用户级 Rust 守护（水冷 + 会话灯光）、udev 规则与桌面入口 |
           | \`iteglow-control-${ASSET_VERSION}-1.x86_64.rpm\` | Fedora / RHEL / openSUSE | 同上（RPM 打包格式） |
           | \`iteglow-control-${ASSET_VERSION}-x86_64.AppImage\` | 跨发行版免安装便携包 | 同上（Type-2 zstd AppImage，内置 CLI / GUI / 守护入口） |
-          | \`mechrevo-system-daemon-${ASSET_VERSION}-linux-x86_64.tar.gz\` | 本机实测机型 Root 系统套件 | 全部 8 个原生 Rust 系统助手/守护、6 份 systemd 单元与 Polkit 策略（不含针对特定内核版本的 \`.ko\` 模块） |
+          | \`mechrevo-system-daemon-${ASSET_VERSION}-linux-x86_64.tar.gz\` | 本机实测机型 Root 系统套件 | 全部 8 个原生 Rust 系统助手/守护、7 份 systemd 单元（含 nvidia-powerd 覆盖）、4 个 drop-in、DKMS 源码/\`dkms.conf\`、\`install-system.sh\` 与 Polkit 策略（不含预编译 \`.ko\` 模块） |
 
           ### 快速安装与校验
 

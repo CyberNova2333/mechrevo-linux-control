@@ -52,7 +52,11 @@ fn main() -> ExitCode {
     match res {
         Ok(status) => {
             println!("{MARKER}: {status} ({})", target.display());
-            ExitCode::SUCCESS
+            if mode == "check" && status == "needs_patch" {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            }
         }
         Err(err) => {
             eprintln!("{MARKER}: ERROR: {err}");

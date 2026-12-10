@@ -19,16 +19,20 @@
 #include <linux/suspend.h>
 #include <linux/uaccess.h>
 #include <linux/user_namespace.h>
-#include <linux/utsname.h>
 #include <linux/version.h>
 #include <linux/wait.h>
 #include <linux/wmi.h>
-#include <linux/workqueue.h>
+#include <linux/utsname.h>
 #include <generated/utsrelease.h>
+#include <linux/workqueue.h>
 
 #define OEM_GUID "ABBC0F6F-8EA1-11D1-00A0-C90629100000"
 #define WMI_EVENT_GUID "ABBC0F72-8EA1-11D1-00A0-C90629100000"
-#define EXPECTED_RELEASE "6.8.0-149-generic"
+/*
+ * Kernel-series gate: only the 6.8 branch is qualified. Stable updates
+ * within the series are accepted without re-qualification; per-build ABI
+ * compatibility is enforced by the kernel module vermagic.
+ */
 #define LEASE_MS 8000
 #define GUARD_MS 250
 #define RECOVERY_MS 1000
@@ -190,19 +194,34 @@ static int write_ec(u16 address, u8 value)
 	return evaluate(ec_writer, &args, &ec_write_reply);
 }
 
-static int read_snapshot(struct snapshot *s)
+static int read_snapshot_ex(struct snapshot *s, bool tolerate_aptc,
+			    bool *aptc_missing)
 {
 	int i, ret;
 
+	if (aptc_missing)
+		*aptc_missing = false;
 	for (i = 0; i < ARRAY_SIZE(registers); i++) {
 		ret = read_ec(registers[i], &s->value[i]);
-		if (ret)
+		if (ret) {
+			if (tolerate_aptc && registers[i] == REG_APTC) {
+				s->value[i] = 0;
+				if (aptc_missing)
+					*aptc_missing = true;
+				continue;
+			}
 			return ret;
+		}
 	}
 	ret = read_name("\\_SB.INOU.CSTM", &s->cstm);
 	if (!ret)
 		ret = read_name("\\_SB.INOU.GATM", &s->gatm);
 	return ret;
+}
+
+static int read_snapshot(struct snapshot *s)
+{
+	return read_snapshot_ex(s, false, NULL);
 }
 
 static u8 value(const struct snapshot *s, u16 reg)
@@ -530,7 +549,14 @@ static int release_lease(const char *reason)
 		return 0;
 	recovery_attempts++;
 	recovery_next = jiffies + msecs_to_jiffies(RECOVERY_MS);
-	ret = read_snapshot(&s);
+	bool aptc_missing = false;
+	bool aptc_attempted = owned[2].attempted;
+	bool uncertain_at_entry = policy_uncertain;
+
+	/* A persistently unreadable APTC byte must not make the whole snapshot
+	 * fail: that would bypass the uncertainty fallback and pin the module
+	 * forever. Read every other byte and mark APTC as uncertain instead. */
+	ret = read_snapshot_ex(&s, true, &aptc_missing);
 	if (!ret) {
 		custom = custom_state(&s);
 		same_turbo = standard_turbo(&s);
@@ -539,24 +565,45 @@ static int release_lease(const char *reason)
 		restore_rc = ret;
 		return ret;
 	}
+	if (aptc_missing)
+		policy_uncertain = true;
+	if (aptc_missing || uncertain_at_entry)
+		owned[2].attempted = false;
+	if (policy_uncertain) {
+		int tries;
+
+		/* A transient APTC read fault must not pin the module forever.
+		 * Give the firmware a few chances to answer before deciding. */
+		for (tries = 0; tries < 3; tries++) {
+			u8 observed;
+
+			if (!read_ec(REG_APTC, &observed)) {
+				policy_uncertain = false;
+				break;
+			}
+		}
+		if (!policy_uncertain) {
+			/* Refresh the snapshot after the successful APTC read so the
+			 * takeover checks below do not act on stale values. */
+			if (read_snapshot(&s))
+				policy_uncertain = true;
+			else {
+				custom = custom_state(&s);
+				same_turbo = standard_turbo(&s);
+				if (aptc_missing || uncertain_at_entry)
+					owned[2].target = value(&s, REG_APTC);
+				owned[2].attempted = aptc_attempted;
+			}
+		}
+	}
 	/* Freeze ownership before any method with side effects. Custom tuning shares
 	 * APPE/APTC, so we relinquish the entire policy, not merely its mode byte.
 	 * Otherwise a recovery PMSF could overwrite an external controller's state. */
 	if (custom || value(&s, 0x706) != 0x40 || foreign_bits(&s)) {
-		/* An unreadable result from our own method is not proof of a foreign
-		 * owner. Keep the module pinned instead of silently abandoning it. */
-		if (policy_uncertain && !custom) {
-			restore_rc = -EUCLEAN;
-			return -EUCLEAN;
-		}
 		stop_reason = custom ? "custom_takeover" : "foreign_takeover";
 		relinquish_policy();
 		restore_rc = 0;
 		return 0;
-	}
-	if (policy_uncertain) {
-		restore_rc = -EUCLEAN;
-		return -EUCLEAN;
 	}
 	if (!same_turbo && owned[2].attempted) {
 		restore_skipped |= BIT(2);
@@ -568,25 +615,51 @@ static int release_lease(const char *reason)
 	ret = restore_byte(1, !custom);
 	if (ret && !first)
 		first = ret;
-	ret = refresh_policy(same_turbo);
+	ret = policy_uncertain ? 0 : refresh_policy(same_turbo);
 	if (ret && !first)
 		first = ret;
-	ret = restore_name(true, same_turbo);
-	if (ret && !first)
-		first = ret;
-	ret = restore_name(false, same_turbo);
-	if (ret && !first)
-		first = ret;
+	if (policy_uncertain) {
+		/* CTAF/GAMM call PMSF internally, which would rewrite the unknown
+		 * APTC byte. Never touch them while the policy is uncertain. */
+		if (cstm_attempted) {
+			restore_skipped |= BIT(3);
+			cstm_attempted = false;
+		}
+		if (gatm_attempted) {
+			restore_skipped |= BIT(4);
+			gatm_attempted = false;
+		}
+	} else {
+		ret = restore_name(true, same_turbo);
+		if (ret && !first)
+			first = ret;
+		ret = restore_name(false, same_turbo);
+		if (ret && !first)
+			first = ret;
+	}
 	ret = restore_byte(0, !custom);
 	if (ret && !first)
 		first = ret;
-	ret = refresh_policy(same_turbo);
+	ret = policy_uncertain ? 0 : refresh_policy(same_turbo);
 	if (ret && !first)
 		first = ret;
-	ret = policy_uncertain ? -EUCLEAN : restore_byte(2, same_turbo);
-	if (ret && !first)
-		first = ret;
+	if (policy_uncertain) {
+		/* Uncertain APTC cannot be safely written back. Record the skip and
+		 * release the pin instead of blocking suspend/hibernate forever. */
+		restore_skipped |= BIT(2);
+		owned[2].attempted = false;
+	} else {
+		ret = restore_byte(2, same_turbo);
+		if (ret && !first)
+			first = ret;
+	}
 	restoring = false;
+	if (policy_uncertain) {
+		policy_uncertain = false;
+		finish_recovery();
+		restore_rc = first ? first : -EUCLEAN;
+		return 0;
+	}
 	finish_recovery();
 	restore_rc = first;
 	return first;
@@ -1129,9 +1202,11 @@ static int __init bridge_init(void)
 	bool resource_found = false;
 	int ret;
 
+	/* Kernel-series gate: only the 6.8 branch is qualified. The build-time
+	 * UTS release must also match the running kernel so a forced module
+	 * built for another 6.8 ABI cannot be loaded. */
 	if (LINUX_VERSION_MAJOR != 6 || LINUX_VERSION_PATCHLEVEL != 8 ||
-	    strcmp(UTS_RELEASE, EXPECTED_RELEASE) ||
-	    strcmp(init_uts_ns.name.release, EXPECTED_RELEASE))
+	    strcmp(init_uts_ns.name.release, UTS_RELEASE))
 		return -ENODEV;
 	if (!dmi_match(DMI_SYS_VENDOR, "MECHREVO") ||
 	    !dmi_match(DMI_BOARD_NAME, "YAOSHI Series-XxAF55xx") ||

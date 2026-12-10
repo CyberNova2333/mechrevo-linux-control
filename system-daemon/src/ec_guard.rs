@@ -152,9 +152,9 @@ impl RealEc {
     pub fn open(writable: bool) -> Result<Self, String> {
         let c_path = CString::new("/dev/mem").unwrap();
         let flags = if writable {
-            libc::O_RDWR | libc::O_CLOEXEC
+            libc::O_RDWR | libc::O_CLOEXEC | libc::O_NOFOLLOW
         } else {
-            libc::O_RDONLY | libc::O_CLOEXEC
+            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW
         };
         let fd = unsafe { libc::open(c_path.as_ptr(), flags) };
         if fd < 0 {
@@ -162,6 +162,25 @@ impl RealEc {
                 "打开 /dev/mem 失败: {}",
                 std::io::Error::last_os_error()
             ));
+        }
+        let mut st: libc::stat = unsafe { std::mem::zeroed() };
+        if unsafe { libc::fstat(fd, &mut st) } != 0 {
+            let err = std::io::Error::last_os_error();
+            unsafe { libc::close(fd) };
+            return Err(format!("校验 /dev/mem 失败: {err}"));
+        }
+        let mode = st.st_mode & 0o777;
+        let rdev = st.st_rdev;
+        let major = ((rdev >> 8) & 0xfff) | ((rdev >> 32) & !0xfff);
+        let minor = (rdev & 0xff) | ((rdev >> 12) & !0xff);
+        if (st.st_mode & libc::S_IFMT) != libc::S_IFCHR
+            || st.st_uid != 0
+            || (mode & 0o022) != 0
+            || major != 1
+            || minor != 1
+        {
+            unsafe { libc::close(fd) };
+            return Err("/dev/mem 必须是 1:1 的 root 字符设备且不可由其他用户写入".to_string());
         }
         Ok(Self {
             file: unsafe { File::from_raw_fd(fd) },

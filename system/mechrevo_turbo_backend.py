@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from dataclasses import asdict
 import fcntl
 import errno
-import hashlib
 import importlib.util
 import json
 import os
@@ -36,7 +35,30 @@ _spec.loader.exec_module(_model)
 LoadSample, SchedulerState = _model.LoadSample, _model.SchedulerState
 Operation, advance = _model.Operation, _model.advance
 
-KERNEL = "6.8.0-149-generic"
+# Qualified kernel series (major.minor). Stable ABI updates inside the
+# series are accepted without re-qualification.
+KERNEL = "6.8"
+
+
+def _series(release):
+    parts = release.split(".")
+    try:
+        return f"{int(parts[0])}.{int(parts[1])}"
+    except (ValueError, IndexError):
+        return release
+
+
+def valid_srcversion(value):
+    return (isinstance(value, str) and 8 <= len(value) <= 64
+            and all(c in "0123456789abcdefABCDEF" for c in value))
+
+
+def _modinfo(args):
+    try:
+        return subprocess.run(["/usr/sbin/modinfo", *args], text=True, capture_output=True,
+                              timeout=2, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError("查询内核驱动信息失败") from error
 DMI = {"sys_vendor": "MECHREVO", "board_name": "YAOSHI Series-XxAF55xx",
        "bios_version": "N.1.33MRO91"}
 DEVICE = Path("/dev/mechrevo-turbo")
@@ -58,8 +80,13 @@ def identity():
 
 
 def check_identity(value):
-    if value != {"kernel_release": KERNEL, "dmi": DMI}:
-        raise RuntimeError("机型、BIOS或内核已变化；此候选仅允许已验证的6.8.0-149分支")
+    if _series(platform.release()) != KERNEL:
+        raise RuntimeError(f"当前内核系列不在已验证范围（{KERNEL}.x）")
+    if not isinstance(value, dict) or value.get("dmi") != DMI:
+        raise RuntimeError("机型、BIOS或内核系列与已验证配置不一致；仅接受 6.8.x")
+    release = value.get("kernel_release")
+    if not isinstance(release, str) or _series(release) != KERNEL:
+        raise RuntimeError("机型、BIOS或内核系列与已验证配置不一致；仅接受 6.8.x")
 
 
 def check_acpi_healthy(run=subprocess.run):
@@ -107,25 +134,29 @@ def trusted_file(path, *, private=False, limit=65536):
 def check_qualification(path=QUALIFICATION, *, require_loaded=True):
     """Deployment gate is evidence bound; never manufactures validation flags."""
     data = json.loads(trusted_file(path, private=True))
-    expected = {"version", "identity", "driver_sha256", "combined_budget_verified",
+    expected = {"version", "identity", "driver_srcversion", "combined_budget_verified",
                 "lease_recovery_verified", "oem_ack_verified"}
-    if set(data) != expected or data["version"] != 1:
+    if set(data) != expected or data["version"] != 2:
         raise RuntimeError("性能调度验证清单格式不匹配")
     check_identity(data["identity"])
     if any(data[key] is not True for key in
            ("combined_budget_verified", "lease_recovery_verified", "oem_ack_verified")):
         raise RuntimeError("GPU联动、lease恢复和OEM ACK必须分别通过实机验收")
-    digest = data["driver_sha256"]
-    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-        raise RuntimeError("驱动验证哈希无效")
-    module = subprocess.run(["/usr/sbin/modinfo", "-n", "mechrevo_turbo_lease"],
-                            text=True, capture_output=True, timeout=2, check=True).stdout.strip()
-    if hashlib.sha256(trusted_file(module, limit=16 * 1024 * 1024)).hexdigest() != digest:
-        raise RuntimeError("驱动文件与验收清单不一致")
-    version = subprocess.run(["/usr/sbin/modinfo", "-F", "srcversion", module],
-                             text=True, capture_output=True, timeout=2, check=True).stdout.strip()
-    if not version or (require_loaded and Path("/sys/module/mechrevo_turbo_lease/srcversion").read_text().strip() != version):
-        raise RuntimeError("已加载驱动与验收文件版本不一致")
+    srcver = data["driver_srcversion"]
+    if not valid_srcversion(srcver):
+        raise RuntimeError("驱动源码版本无效")
+    module = _modinfo(["-n", "mechrevo_turbo_lease"])
+    trusted_file(module, limit=16 * 1024 * 1024)
+    vermagic = _modinfo(["-F", "vermagic", module]).split()[0] if module else ""
+    if not vermagic or vermagic != platform.release():
+        raise RuntimeError("驱动 vermagic 与运行内核不一致")
+    version = _modinfo(["-F", "srcversion", module])
+    if not valid_srcversion(version) or version.lower() != srcver.lower():
+        raise RuntimeError("驱动源码版本与验收清单不一致")
+    if require_loaded:
+        loaded = Path("/sys/module/mechrevo_turbo_lease/srcversion").read_text().strip()
+        if loaded.lower() != version.lower():
+            raise RuntimeError("已加载驱动与验收文件版本不一致")
     for code in (Path(__file__).resolve(), MODEL.resolve()):
         trusted_file(code)
     return data
@@ -172,7 +203,10 @@ class Journal:
 def validate_status(data):
     if not isinstance(data, dict) or data.get("abi") != 1:
         raise RuntimeError("内核lease协议版本不匹配；旧experimental桥不可使用")
-    if data.get("read_rc", 0) != 0:
+    read_rc = data.get("read_rc")
+    if type(read_rc) is not int:
+        raise RuntimeError("桥状态缺少有效整数: read_rc")
+    if read_rc != 0:
         raise RuntimeError("内核固件状态读取失败")
     for key in ("active", "standard_turbo", "round_adapter", "return_present", "recovery_needed",
                 "combined_supported", "game_supported"):
@@ -538,6 +572,7 @@ def client_request(request):
 def doctor():
     current = identity()
     return {"candidate": True, "auth_required": "root for live operations",
-            "identity": current, "identity_matches": current == {"kernel_release": KERNEL, "dmi": DMI},
+            "identity": current,
+            "identity_matches": _series(current["kernel_release"]) == KERNEL and current["dmi"] == DMI,
             "bridge_exists": DEVICE.exists(), "qualification_exists": QUALIFICATION.exists(),
             "daemon_socket_exists": SOCKET.exists(), "live_read_performed": False}

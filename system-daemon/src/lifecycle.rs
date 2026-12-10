@@ -5,7 +5,8 @@
 
 use crate::common::{
     atomic_write_json, check_acpi_healthy, check_identity, identity, run_command_timeout,
-    trusted_file, turbo_socket_request, CmdOutput, LockError, RootFlock, TURBO_SOCKET,
+    trusted_file, turbo_socket_request, valid_srcversion, CmdOutput, LockError, RootFlock,
+    TURBO_SOCKET,
 };
 use crate::turbo::{check_qualification, QUALIFICATION_PATH};
 use serde_json::{json, Value};
@@ -25,6 +26,28 @@ const VALID_PHASES: &[&str] = &[
     "resume_queued",
     "resume_failed",
 ];
+
+fn marker_needs_srcversion(marker: &Value) -> bool {
+    marker
+        .get("driver_srcversion")
+        .map(|v| v.is_null())
+        .unwrap_or(true)
+        && marker.get("phase").and_then(|v| v.as_str()) != Some("resume_queued")
+}
+
+fn refresh_marker_srcversion(marker: &mut Value, qualified: Result<Value, String>) {
+    if !marker_needs_srcversion(marker) {
+        return;
+    }
+    if let Ok(q) = qualified {
+        if let Some(ver) = q.get("driver_srcversion").cloned() {
+            marker["driver_srcversion"] = ver;
+            if let Some(obj) = marker.as_object_mut() {
+                obj.remove("qualification_error");
+            }
+        }
+    }
+}
 
 pub struct SleepMarker {
     pub path: PathBuf,
@@ -50,7 +73,14 @@ impl SleepMarker {
             .and_then(|v| v.as_str())
             .map(|p| VALID_PHASES.contains(&p))
             .unwrap_or(false);
-        if obj.get("version").and_then(|v| v.as_i64()) != Some(1)
+        let version = obj.get("version").and_then(|v| v.as_i64());
+        if version == Some(1) {
+            return Err(
+                "检测到旧版(v1)睡眠记录；请重启或删除 /run/mechrevo-turbo-sleep.json 后重试"
+                    .to_string(),
+            );
+        }
+        if version != Some(2)
             || !valid_phase
             || !obj.get("was_active").map(|v| v.is_boolean()).unwrap_or(false)
             || !obj.get("boot_id").map(|v| v.is_string()).unwrap_or(false)
@@ -58,17 +88,13 @@ impl SleepMarker {
         {
             return Err("睡眠恢复记录无效；拒绝自动恢复".to_string());
         }
-        if let Some(digest_val) = obj.get("driver_sha256") {
-            if !digest_val.is_null() {
-                let Some(digest) = digest_val.as_str() else {
-                    return Err("睡眠恢复驱动哈希无效".to_string());
+        if let Some(version_val) = obj.get("driver_srcversion") {
+            if !version_val.is_null() {
+                let Some(version) = version_val.as_str() else {
+                    return Err("睡眠恢复驱动源码版本无效".to_string());
                 };
-                if digest.len() != 64
-                    || !digest
-                        .bytes()
-                        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-                {
-                    return Err("睡眠恢复驱动哈希无效".to_string());
+                if !valid_srcversion(version) {
+                    return Err("睡眠恢复驱动源码版本无效".to_string());
                 }
             }
         }
@@ -184,10 +210,11 @@ impl<D: LifecycleDeps> Lifecycle<D> {
         {
             return Err("睡眠前后启动身份或机型已改变，禁止自动恢复".to_string());
         }
-        let saved_sha = saved.get("driver_sha256").and_then(|v| v.as_str());
-        let qual_sha = qualified.get("driver_sha256").and_then(|v| v.as_str());
-        if saved_sha.is_none() || saved_sha != qual_sha {
-            return Err("睡眠前后驱动验收哈希不一致，禁止自动恢复".to_string());
+        let saved_ver = saved.get("driver_srcversion").and_then(|v| v.as_str());
+        let qual_ver = qualified.get("driver_srcversion").and_then(|v| v.as_str());
+        match (saved_ver, qual_ver) {
+            (Some(a), Some(b)) if a.eq_ignore_ascii_case(b) => {}
+            _ => return Err("睡眠前后驱动源码版本不一致，禁止自动恢复".to_string()),
         }
         Ok(())
     }
@@ -210,7 +237,9 @@ impl<D: LifecycleDeps> Lifecycle<D> {
         self.command("/usr/sbin/modprobe", &[MODULE], 10)?;
         if let Err(err) = self.deps.qualification(true) {
             if !was_loaded {
-                let _ = self.command("/usr/sbin/modprobe", &["-r", MODULE], 10);
+                if let Err(rollback) = self.command("/usr/sbin/modprobe", &["-r", MODULE], 10) {
+                    return Err(format!("{err}; 卸载未验收模块失败: {rollback}"));
+                }
             }
             return Err(err);
         }
@@ -222,6 +251,8 @@ impl<D: LifecycleDeps> Lifecycle<D> {
 
     pub fn pre(&self) -> Result<Value, String> {
         let existing = self.marker.load()?;
+        // Bind the sleep hook to this machine before touching services/modules.
+        check_identity(&self.deps.machine()?)?;
         let boot = self.deps.boot_id()?;
         let start_fresh = match &existing {
             None => true,
@@ -238,18 +269,18 @@ impl<D: LifecycleDeps> Lifecycle<D> {
             let st = self.unit_state()?;
             let was_active = matches!(st.as_str(), "active" | "reloading" | "activating");
             let mut rec = json!({
-                "version": 1,
+                "version": 2,
                 "phase": "preparing",
                 "boot_id": boot,
                 "identity": self.deps.machine()?,
                 "was_active": was_active,
                 "was_module_loaded": self.deps.loaded(),
-                "driver_sha256": Value::Null,
+                "driver_srcversion": Value::Null,
             });
             match self.deps.qualification(false) {
                 Ok(q) => {
-                    if let Some(sha) = q.get("driver_sha256").cloned() {
-                        rec["driver_sha256"] = sha;
+                    if let Some(ver) = q.get("driver_srcversion").cloned() {
+                        rec["driver_srcversion"] = ver;
                     }
                 }
                 Err(err) => {
@@ -260,6 +291,10 @@ impl<D: LifecycleDeps> Lifecycle<D> {
         } else {
             existing.unwrap()
         };
+
+        if marker_needs_srcversion(&saved) {
+            refresh_marker_srcversion(&mut saved, self.deps.qualification(false));
+        }
 
         saved["phase"] = json!("preparing");
         self.marker.save(&saved)?;
@@ -438,7 +473,7 @@ mod tests {
             Ok(())
         }
         fn qualification(&self, _require_loaded: bool) -> Result<Value, String> {
-            Ok(json!({"driver_sha256": self.sha}))
+            Ok(json!({"driver_srcversion": self.sha}))
         }
         fn loaded(&self) -> bool {
             self.loaded.get()
@@ -459,7 +494,7 @@ mod tests {
             unit_state: RefCell::new("active".to_string()),
             loaded: Cell::new(true),
             suspended: Cell::new(false),
-            sha: "a".repeat(64),
+            sha: "a".repeat(23),
         };
         let lc = Lifecycle {
             deps,
@@ -476,5 +511,21 @@ mod tests {
         // prepare before post must be blocked while quiesced
         // (note: trusted_file checks uid == 0, so skip marker.load under non-root)
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn marker_srcversion_refresh_updates_missing_value_only() {
+        let mut marker = json!({"version": 2, "phase": "preparing", "driver_srcversion": Value::Null});
+        assert!(marker_needs_srcversion(&marker));
+        refresh_marker_srcversion(&mut marker, Ok(json!({"driver_srcversion": "AABBCCDD"})));
+        assert_eq!(marker["driver_srcversion"], json!("AABBCCDD"));
+
+        let queued = json!({"version": 2, "phase": "resume_queued", "driver_srcversion": Value::Null});
+        assert!(!marker_needs_srcversion(&queued));
+
+        let mut filled = json!({"version": 2, "phase": "preparing", "driver_srcversion": "11223344"});
+        assert!(!marker_needs_srcversion(&filled));
+        refresh_marker_srcversion(&mut filled, Ok(json!({"driver_srcversion": "99999999"})));
+        assert_eq!(filled["driver_srcversion"], json!("11223344"));
     }
 }

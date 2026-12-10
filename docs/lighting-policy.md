@@ -23,10 +23,10 @@
 ```sh
 systemctl --user status iteglow-session-restore.service
 journalctl --user -u iteglow-session-restore.service -n 30 --no-pager
-PYTHONPATH="$HOME/.local/share/desktop-maintenance/sources/iteglow-0.3.2/src" python3 -m iteglow.lighting_session --once
+iteglow-sessiond --once
 ```
 
-最后一条只预览手动恢复，不执行策略、不写设备。如果 GUI 显示“灯光已应用，但恢复设置保存失败”，当前灯效已发送，下一次恢复仍可能使用旧值；先解决保存错误再重新应用。
+最后一条使用发行包提供的 Rust 会话程序；不加 `--apply` 时只预览手动恢复，不执行策略、不写设备。旧的 `python3 -m iteglow.lighting_session --once` 属于历史 Python 原型，仅适用于已另外取得原型源码并正确配置 `PYTHONPATH` 的源码调试环境，当前发行包不依赖它。如果 GUI 显示“灯光已应用，但恢复设置保存失败”，当前灯效已发送，下一次恢复仍可能使用旧值；先解决保存错误再重新应用。
 
 新的事务锁要求 GUI、CLI 和 watcher 使用同一个普通桌面用户。`iteglow set`、`off`、`restore` 明确拒绝 sudo/root；本机已有 udev 设备权限，不需要 sudo。仅导出用的 `iteglow pin` 仍需要 sudo。这是旧 CLI 用法的兼容变化，不通过放宽 runtime 目录权限来绕过。
 

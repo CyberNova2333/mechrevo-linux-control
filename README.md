@@ -37,14 +37,18 @@
 - **异步 Rust 守护进程 (`watercooling-daemon/`)**：基于单线程异步 `tokio` + `zbus` 重构的 `iteglow-watercoolingd`（常驻内存约 1.5–2.6 MB，100% 兼容现有 AF_UNIX JSON IPC 与 `~/.config/iteglow/watercooling.json`），`ping`/`status` 走无阻塞快照快路径，具备结构化 `journald` 日志与唤醒/断连指数退避重连，并随附蓝牙防掉线配置（[81-bt-ax211-no-autosuspend.rules](system/81-bt-ax211-no-autosuspend.rules)、[bluez-le-timeout.conf.example](system/bluez-le-timeout.conf.example)）。
 - **泵扇驱动与双区灯效**：支持 `0x1C` 水泵供电（`0/7/8/11/12V` + 占空比）、`0x1B` 风扇占空比、`0x19 00 01` 待机（`GoToSleepLC`），并基于 `0x1E` + `0x33`（风扇锁存/同步开关）实现双区协同或分色控制（`sync` / `body_only` / `freeze` / `split`）。
 - **多重安全保护**：`FlowSafetyMonitor` 持续监控 `meter_state` 流量信号，干转或断流超时即锁定停泵；用户级守护进程（[iteglow-watercooling.service](system/iteglow-watercooling.service)）默认关闭自动连接（`auto_connect: False`），监听 `logind` `PrepareForSleep` / `PrepareForShutdown` 在睡眠前自动停泵并发送待机指令。
-- **EC/WMI 只读协同 telemetry**：[mechrevo-profile-helper](system/mechrevo-profile-helper) 新增只读采集 `0x7A4 / 0x7C7 / 0x7C8 / 0x7E6 / 0x7E7 / 0xD48`，通过 `/run/mechrevo-watercooler-ec.json`（`0644`）发布给水冷服务（不修改 `EC 0x7C7` 或内核桥接模块）。
+- **EC/WMI 只读协同 telemetry**：[profile_helper.rs](system-daemon/src/profile_helper.rs) 新增只读采集 `0x7A4 / 0x7C7 / 0x7C8 / 0x7E6 / 0x7E7 / 0xD48`，通过 `/run/mechrevo-watercooler-ec.json`（`0644`）发布给水冷服务（不修改 `EC 0x7C7` 或内核桥接模块）。
 
 ### 3. 固件性能档位、功耗调校与狂暴调度 (`system/` / `system-daemon/`)
 - **固定档位切换**：办公（绿）、均衡（蓝）、狂暴（紫）、自定义（白）模式切换，严格受限于主机 DMI/BIOS/状态校验与 `EC 0x7A5` 高温风扇安全保护。
 - **有界功耗与风扇曲线调校**：支持 CPU 功耗上限 `25–75 W`（PL1/PL2 同步）、受限验证范围内的 GPU 基础功耗（`65–115 W`）/ Dynamic Boost（`5–25 W`）及 11 段 CPU/GPU 独立风扇曲线；切换模式、按下机身模式键或睡眠前自动完整回退还原。
-- **全量原生 Rust 系统助手与守护 (`system-daemon/`)**：`system/mechrevo-turbo-driver/mechrevo_turbo_lease.c` 协同官方 `nvidia-powerd` 触发静音狂暴 / 高能狂暴联合功率调度，以构建 SHA-256 白名单门禁绑定已验收内核版本（**6.8.0-149-generic / BIOS N.1.33MRO91**）；全部 8 个 root 系统服务与一次性钩子（`mechrevo-turbod`、`mechrevo-profile-guardd`、`mechrevo-profile-helper`、`mechrevo-acpi-check`、`mechrevo-powerd-sleep`、`mechrevo-turbo-helper`、`mechrevo-turbo-lifecycle`、`mechrevo-nvidia-hibernate-patch`）均已由零异步依赖的原生 Rust 二进制承载，常驻内存仅 0.7–1.5 MB，Polkit 性能/Logo 轮询耗时从 ~57 ms 降至 ~8 ms。
+- **全量原生 Rust 系统助手与守护 (`system-daemon/`)**：`system/mechrevo-turbo-driver/mechrevo_turbo_lease.c` 协同官方 `nvidia-powerd` 触发静音狂暴 / 高能狂暴联合功率调度，以 **6.8.x 系列门禁 + 驱动源码版本(srcversion) + 模块权限/vermagic 校验** 绑定已验收内核系列（**6.8.x / BIOS N.1.33MRO91**）；全部 8 个 root 系统服务与一次性钩子（`mechrevo-turbod`、`mechrevo-profile-guardd`、`mechrevo-profile-helper`、`mechrevo-acpi-check`、`mechrevo-powerd-sleep`、`mechrevo-turbo-helper`、`mechrevo-turbo-lifecycle`、`mechrevo-nvidia-hibernate-patch`）均已由零异步依赖的原生 Rust 二进制承载，常驻内存仅 0.7–1.5 MB，Polkit 性能/Logo 轮询耗时从 ~57 ms 降至 ~8 ms。
 - **显卡模式** 在控制中心的「性能与散热调校」页选择仅核显、混合按需或独显优先。需要 Intel 与 NVIDIA 两块显卡和系统提供的 `prime-select`。页面显示已配置的 PRIME 模式。确认更改并完成管理员授权后，保存工作并自行重启以使用新配置。
 - 可选的免密性能助手规则仅适用于本机活动会话中的 `sudo` 或 `wheel` 组成员。通用发行包保留管理员认证。该规则只授权固件性能助手。显卡配置通过独立的 `pkexec /usr/bin/prime-select` 调用授权。
+
+### 系统组件安装（发行包 companion archive）
+
+`BUILD_SYSTEM_BUNDLE=1` 生成的 `mechrevo-system-daemon-*.tar.gz` 包含：Rust 二进制（`libexec/`）、systemd 单元与 drop-in（`systemd/`、`systemd/dropins/`）、DKMS 源码与 `dkms.conf`（`dkms/`）、验收清单示例、NVIDIA DKMS/D-Bus/powerd 配置（`config/`）以及 Polkit 规则。安装时按目录映射到 `/usr/local/libexec`、`/etc/systemd/system`、`/etc`，DKMS 源复制到 `/usr/src/mechrevo-turbo-lease-0.1` 后执行 `dkms add/build/install`；验收清单必须以 `root:root 0600` 安装并填入 `modinfo -F srcversion mechrevo_turbo_lease`。归档根目录的 `install-system.sh` 会完成目录映射、`daemon-reload`、`dkms add/build/install` 并 `enable` 全部六个 unit（`mechrevo-acpi-baseline`、`mechrevo-profile-guard`、`mechrevo-profile-sleep`、`mechrevo-turbo`、`mechrevo-turbo-sleep`、`mechrevo-powerd-sleep`）；激活清单仍需按示例与实机证据手工生成（`root:root 0600`）。升级提示：旧版 v1 睡眠记录会被拒绝，重启后 `/run` 自动清空，或手动删除 `/run/mechrevo-turbo-sleep.json`。
 
 ### 4. NVIDIA 休眠挂起修复与 ACPI 睡眠安全守卫 (`system/`)
 - `mechrevo-nvidia-hibernate-patch` + `nvidia-dkms-hibernate-shutdown.patch`：通过 DKMS 挂钩绕过休眠关机阶段 `nv_pci_remove_helper` 异常问题。

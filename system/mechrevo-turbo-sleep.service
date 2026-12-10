@@ -10,9 +10,12 @@ ExecStartPre=-/usr/bin/systemctl stop mechrevo-profile-guard.service
 ExecStart=/usr/local/libexec/mechrevo-turbo-lifecycle pre
 ExecStop=/usr/local/libexec/mechrevo-turbo-lifecycle post
 ExecStopPost=-/usr/bin/systemctl --no-block start mechrevo-profile-guard.service
-TimeoutStartSec=45
-TimeoutStopSec=20
+TimeoutStartSec=90
+TimeoutStopSec=90
 UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
 
 [Install]
 RequiredBy=sleep.target

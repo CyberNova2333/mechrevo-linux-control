@@ -3,7 +3,7 @@
 //! Root-only control socket client for `mechrevo-turbod`; always outputs JSON.
 
 use mechrevo_system_daemon::common::{
-    expected_identity, identity, turbo_socket_request, TURBO_DEVICE, TURBO_SOCKET,
+    check_identity, identity, turbo_socket_request, TURBO_DEVICE, TURBO_SOCKET,
 };
 use mechrevo_system_daemon::turbo::QUALIFICATION_PATH;
 use serde_json::{json, Value};
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 fn doctor() -> Result<Value, String> {
     let current = identity()?;
-    let matches = current == expected_identity();
+    let matches = check_identity(&current).is_ok();
     Ok(json!({
         "candidate": true,
         "auth_required": "root for live operations",

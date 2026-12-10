@@ -367,6 +367,8 @@ class GPUFormatTest(unittest.TestCase):
                 patch.object(helper.os,'read',return_value=bytes(raw)) as read:
             helper.check_gpu_capability(ec)
             read.assert_called_once_with(123,185)
+            with patch.object(helper.os,'uname',return_value=SimpleNamespace(release='6.8.0-155-generic')):
+                helper.check_gpu_capability(ec)
             ec.values[0x7D2]=24
             with self.assertRaisesRegex(RuntimeError,'GFID'):helper.check_gpu_capability(ec)
             ec.values[0x7D2]=25

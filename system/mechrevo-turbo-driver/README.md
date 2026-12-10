@@ -1,15 +1,28 @@
 # 精确机型狂暴策略桥候选
 
-`mechrevo_turbo_lease` 是本机的生产候选，不是通用笔记本驱动。构建本目录不会安装、加载或写硬件。它只接受 MECHREVO / YAOSHI Series-XxAF55xx / BIOS N.1.33MRO91、当前已验证的 `6.8.0-149-generic` 内核、`INOU0000` 的 `0xfe410000–0xfe410fff` ACPI 资源和对应 OEM WMI GUID。当前内核安全更新条件由已有主机维护流程判断；此目录不会更换或升级内核。
+`mechrevo_turbo_lease` 是本机的生产候选，不是通用笔记本驱动。构建本目录不会安装、加载或写硬件。它只接受 MECHREVO / YAOSHI Series-XxAF55xx / BIOS N.1.33MRO91、已验证的 `6.8.x` 内核系列（模块由 DKMS 按目标内核构建，vermagic 精确匹配）、`INOU0000` 的 `0xfe410000–0xfe410fff` ACPI 资源和对应 OEM WMI GUID。当前内核安全更新条件由已有主机维护流程判断；此目录不会更换或升级内核。
+
+## 完整性门禁与威胁模型
+
+验收清单（`/etc/mechrevo-turbo-validation.json`，v2）校验：DMI/BIOS、内核系列（6.8.x）、`driver_srcversion`（模块源码指纹）、模块文件由 root 持有且不可由其他用户修改，以及模块 `vermagic` 与运行内核一致。**不再校验二进制 SHA-256**：同一源码为不同 6.8 小版本 DKMS 重建时二进制必然不同，二进制哈希无法跨内核更新复用。需要更强完整性时，请启用 Secure Boot 并对 DKMS 构建的模块签名。
 
 ## 构建与当前边界
 
 ```sh
-make CC=x86_64-linux-gnu-gcc-13 W=1
+# DKMS（推荐，随内核更新自动重编）
+sudo install -d /usr/src/mechrevo-turbo-lease-0.1
+sudo install -m 0644 dkms.conf Makefile mechrevo_turbo_lease.c README.md build-manifest.json \
+    /usr/src/mechrevo-turbo-lease-0.1/
+sudo dkms add -m mechrevo-turbo-lease -v 0.1
+sudo dkms build -m mechrevo-turbo-lease -v 0.1 -k "$(uname -r)"
+sudo dkms install -m mechrevo-turbo-lease -v 0.1 -k "$(uname -r)"
+
+# 手工构建当前内核
+make W=1
 python3 test_core.py
 ```
 
-2026-11-27 构建已在本机通过 CTAF 开关回执、静音与高能联合负载、主动归还、最后一个 owner FD 关闭和看门狗超时验收。八秒超时后已观察到拥有位恢复，守护进程接管后已恢复高能狂暴。构建哈希见 [build-manifest.json](build-manifest.json)，原始回读和功耗样本见[本次实机记录](../../research/turbo-qualification-20261127.json)。真实睡眠和物理拔电仍待验证。旧构建的自动阈值和 pre/post 排练见 [11 月 15 日记录](../../research/turbo-qualification-20261115/README.md)。
+2026-12-10 的 DKMS 构建记录（srcversion、149/155 解压后 `.ko` SHA-256）见 [build-manifest.json](build-manifest.json)。2026-11-27 构建已在本机通过 CTAF 开关回执、静音与高能联合负载、主动归还、最后一个 owner FD 关闭和看门狗超时验收。八秒超时后已观察到拥有位恢复，守护进程接管后已恢复高能狂暴。原始回读和功耗样本见[本次实机记录](../../research/turbo-qualification-20261127.json)。真实睡眠和物理拔电仍待验证。旧构建的自动阈值和 pre/post 排练见 [11 月 15 日记录](../../research/turbo-qualification-20261115/README.md)。
 
 `test_core.py` 从当前 C 文件提取实际租约、所有权、回滚、watchdog 和 PM notifier 函数，用模拟固件执行，并启用 AddressSanitizer/UndefinedBehaviorSanitizer。它不打开设备、不加载模块、不执行真实 ACPI。当前测试覆盖：
 
@@ -86,7 +99,7 @@ cstm, gatm, standard_turbo, round_adapter, regs, calls
 - 普通模式键改变档位：保留模式字节，不直接恢复 APTC。仍属于本 lease 的 APPE/TB43 与工作负载变量可归还；OEM PMSF 可按新模式重新计算派生参数。
 - 自定义或同档外部策略接管：停止全部 PMSF/WMI 调用，放弃旧策略所有权，`restore_skipped` 标明；不能清除自定义也在使用的 APPE。
 - I/O 失败：保留待恢复所有权，每秒重试，最多 8 次。恢复未完成时自行 pin 模块，阻止正常卸载，也拒绝新 acquire。显式 release 可开始新一轮重试。
-- 某次自身 PMSF/WMI 生成 APTC 后连续两次无法读取：`policy_uncertain=true`，保留 pin 和错误，不把未知结果猜成已恢复或外部接管。该异常需要进一步诊断，不能称恢复成功。
+- 某次自身 PMSF/WMI 生成 APTC 后连续无法读取：`policy_uncertain=true`。释放时先重读 APTC 三次；仍失败则恢复已捕获的 TB43/APPE 字节，跳过 APTC、CTAF/GAMM（它们会间接调用 PMSF）与 PMSF，记录 `restore_skipped` 的第 2/3/4 位并释放 pin；`restore_rc=-EUCLEAN` 留在 status 中供诊断，不再永久阻塞挂起/休眠。
 
 `restore_skipped` bits 0/1/2/3/4 分别对应 APPE、TB43、APTC、CSTM、GATM。它也可能表示某次未被设备接受的写入已经保持原值。用户态只有 `active=false` 且 `recovery_needed=false` 时才可清除恢复日志；保留最终 status 作为审计结果。
 

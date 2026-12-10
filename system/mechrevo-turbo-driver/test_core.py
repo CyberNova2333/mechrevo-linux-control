@@ -29,7 +29,7 @@ def function(name):
     return source[start:end]
 
 
-names = ['read_snapshot', 'value', 'custom_state', 'standard_turbo', 'round_adapter',
+names = ['read_snapshot_ex', 'read_snapshot', 'value', 'custom_state', 'standard_turbo', 'round_adapter',
          'remember_ap_tc', 'refresh_policy', 'probe_support', 'wmi_workload',
          'set_owned', 'check_active', 'restore_byte', 'restore_name', 'finish_recovery',
          'relinquish_policy', 'foreign_bits', 'release_lease', 'acquire_lease',
@@ -89,10 +89,13 @@ firmware = r'''
 static u8 bank[4096], initial[4096];
 static u64 fw_cstm, fw_gatm;
 static int writes, aptc_writes, pmsfs, wmis, io_count, fail_at, persistent_fail;
+static bool fail_aptc, fail_aptc_once;
 static bool fail_next_tb43;
 static bool fail_after, support_game=true, support_combined=true;
 static bool io_fails(void) { io_count++;return persistent_fail || (fail_at && io_count==fail_at); }
 static int read_ec(u16 reg,u8 *out) {
+ if(fail_aptc && reg==REG_APTC)return -EIO;
+ if(fail_aptc_once && reg==REG_APTC){fail_aptc_once=false;return -EIO;}
  if(io_fails())return -EIO;
  assert(reg<4096);*out=bank[reg];return 0;
 }
@@ -157,7 +160,7 @@ static void reset(void) {
  owned[0].reg=REG_APPE;owned[0].mask=1;
  owned[1].reg=REG_TB43;owned[1].mask=1;
  owned[2].reg=REG_APTC;owned[2].mask=255;
- writes=aptc_writes=pmsfs=wmis=io_count=fail_at=persistent_fail=0;
+ writes=aptc_writes=pmsfs=wmis=io_count=fail_at=persistent_fail=0;fail_aptc=fail_aptc_once=false;
  fail_after=false;support_game=support_combined=true;
  jiffies=0;sequence=0;recovery_attempts=restore_skipped=0;
  wmi_bound=false;wmi_seq=wmi_non_int=wmi_mode_seq=wmi_handled_mode_seq=0;
@@ -227,6 +230,36 @@ int main(void) {
  assert(run_command(&owner,RELEASE)==-EIO&&recovery_needed&&pins==1);
  jiffies+=RECOVERY_MS;watchdog(NULL);released();
  puts("PASS transient read fault recovered by kernel watchdog");
+ reset();acquire();
+ fail_aptc=true;prior=pmsfs;foreign_writes=writes;foreign_pmsfs=wmis;
+ assert(run_command(&owner,RELEASE)==0);
+ assert(!active&&!recovery_needed&&!pins);
+ assert(aptc_writes==0&&(restore_skipped&BIT(2)));
+ assert((bank[REG_APPE]&1)==0&&(bank[REG_TB43]&1)==0);
+ assert(pmsfs==prior&&wmis==foreign_pmsfs&&writes>=foreign_writes);
+ fail_aptc=fail_aptc_once=false;
+ puts("PASS persistent APTC read failure restores owned bytes without PMSF/CTAF and releases pin");
+ reset();acquire();
+ policy_uncertain=true;prior=pmsfs;
+ assert(run_command(&owner,RELEASE)==0);
+ assert(!active&&!recovery_needed&&!pins);
+ assert(bank[REG_APTC]==initial[REG_APTC]);
+ assert((bank[REG_APPE]&1)==0&&(bank[REG_TB43]&1)==0);
+ puts("PASS pre-existing uncertainty with readable APTC restores baseline");
+ reset();acquire();
+ policy_uncertain=true;bank[REG_APTC]=0x0a;prior=pmsfs;
+ assert(run_command(&owner,RELEASE)==0);
+ assert(!active&&!recovery_needed&&!pins);
+ assert(bank[REG_APTC]==initial[REG_APTC]);
+ assert((bank[REG_APPE]&1)==0&&(bank[REG_TB43]&1)==0);
+ puts("PASS pre-existing uncertainty with APTC drift restores baseline");
+ reset();acquire();
+ bank[REG_APTC]=0x0a;fail_aptc_once=true;prior=pmsfs;foreign_writes=writes;
+ assert(run_command(&owner,RELEASE)==0);
+ assert(!active&&!recovery_needed&&!pins);
+ assert(bank[REG_APTC]==initial[REG_APTC]);
+ assert((bank[REG_APPE]&1)==0&&(bank[REG_TB43]&1)==0);
+ puts("PASS transient release-snapshot APTC fault does not misclassify own PMSF drift");
  for (phase=0; phase<2; phase++) {
   reset();acquire();
   fail_next_tb43=true;

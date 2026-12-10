@@ -5,8 +5,8 @@
 //! v2 recovery journal, and turbo lease status/control coordination.
 
 use crate::common::{
-    check_machine, kernel_release, run_command_timeout, trusted_file, turbo_socket_request,
-    KERNEL, TURBO_DEVICE, TURBO_SOCKET,
+    check_machine, kernel_release, kernel_series, run_command_timeout, trusted_file,
+    trusted_metadata, turbo_socket_request, KERNEL_SERIES, TURBO_DEVICE, TURBO_SOCKET,
 };
 use crate::ec_guard::{
     fan_safety_protect_ec, gpu_round_adapter, logo_mask, mode_name, read_tuning_state,
@@ -358,8 +358,12 @@ pub fn parse_gpu_uefi(raw: &[u8]) -> Result<(), String> {
 
 pub fn check_gpu_capability<E: EcIo>(ec: &E) -> Result<(), String> {
     check_machine()?;
-    if kernel_release()? != KERNEL || (ec.read(0x7D2)? & 31) != 25 {
-        return Err(format!("GPU调校仅支持已验证内核{KERNEL}与GFID=25"));
+    if kernel_series(&kernel_release()?).as_deref() != Some(KERNEL_SERIES)
+        || (ec.read(0x7D2)? & 31) != 25
+    {
+        return Err(format!(
+            "GPU调校仅支持已验证内核系列 {KERNEL_SERIES}.x 与GFID=25"
+        ));
     }
     let raw = trusted_file(Path::new(GPU_UEFI_PATH), false, 185)
         .map_err(|_| "GPU固件变量权限异常".to_string())?;
@@ -375,6 +379,7 @@ fn check_gpu_runtime() -> Result<(), String> {
     if p1.code != 0 {
         return Err("nvidia-powerd未运行，拒绝启用GPU调校".to_string());
     }
+    trusted_metadata(Path::new("/usr/local/libexec/mechrevo-acpi-check"), false)?;
     let p2 = run_command_timeout(
         "/usr/local/libexec/mechrevo-acpi-check",
         &["--summary"],
@@ -689,6 +694,9 @@ pub fn apply_tuning<E: EcIo>(
 // ----------------------------------------------------------------- CLI entrypoint
 
 pub fn run_cli(args: &[String]) -> Result<Value, String> {
+    if unsafe { libc::geteuid() } != 0 {
+        return Err("该操作需要 root 权限".to_string());
+    }
     let usage = "用法：status | set office|balanced|turbo|custom | apply JSON | reset | logo-status | logo on|off|JSON | turbo-status | turbo quiet|extreme|off | lc-status";
     let is_valid = match args.len() {
         1 => matches!(

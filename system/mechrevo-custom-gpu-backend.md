@@ -2,7 +2,7 @@
 
 本页描述已部署助手接口，生产入口的真实pkexec联合负载与完整恢复已通过验收。`apply JSON`原有CPU/风扇四个字段保持兼容；可选`gpu_ctgp`为65–115整数W，只有同时提供它才允许可选`gpu_db`，取值为0或5–25整数W。缺少`gpu_db`表示关闭，缺少`gpu_ctgp`完全不接管或写GPU寄存器。不存在自由TPP参数。
 
-GPU入口需要精确机型/BIOS/资源、当前内核6.8.0-149-generic、GFID低5位=25，以及固定GUID的真实UEFI变量payload180字节、offset0x43版本25；0x7e8不用于版本判断。显式GPU apply还要求powerd active和ACPI healthy=true，检查有超时且在撤销现有调校之前完成，status不重复哈希ACPI。需要圆口供电，活动GPU调校失电会由现有profile guard撤销。status返回`gpu_tuning_supported`、`gpu_tuning_range=[65,115]`、`gpu_db_range=[5,25]`和失败原因；GPU能力检查失败不阻止旧CPU/风扇status读取。
+GPU入口需要精确机型/BIOS/资源、当前内核系列6.8.x、GFID低5位=25，以及固定GUID的真实UEFI变量payload180字节、offset0x43版本25；0x7e8不用于版本判断。显式GPU apply还要求powerd active和ACPI healthy=true，检查有超时且在撤销现有调校之前完成，status不重复哈希ACPI。需要圆口供电，活动GPU调校失电会由现有profile guard撤销。status返回`gpu_tuning_supported`、`gpu_tuning_range=[65,115]`、`gpu_db_range=[5,25]`和失败原因；GPU能力检查失败不阻止旧CPU/风扇status读取。
 
 ## 已验证映射
 

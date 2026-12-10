@@ -12,12 +12,30 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-pub const KERNEL: &str = "6.8.0-149-generic";
+/// Qualified kernel series (major.minor). Stable ABI updates within the
+/// series are accepted without re-qualification; per-build compatibility is
+/// enforced by the kernel module vermagic.
+pub const KERNEL_SERIES: &str = "6.8";
+
+/// Strict major.minor series of a kernel release
+/// ("6.8.0-155-generic" -> Some("6.8")); malformed input yields None.
+pub fn kernel_series(release: &str) -> Option<String> {
+    let mut parts = release.split('.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next()?.parse().ok()?;
+    Some(format!("{major}.{minor}"))
+}
+
+/// Kernel srcversion shape: 8..=64 ASCII hex characters (case-insensitive).
+pub fn valid_srcversion(value: &str) -> bool {
+    (8..=64).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_hexdigit())
+}
 pub const SYS_VENDOR: &str = "MECHREVO";
 pub const BOARD_NAME: &str = "YAOSHI Series-XxAF55xx";
 pub const BIOS_VERSION: &str = "N.1.33MRO91";
@@ -66,7 +84,7 @@ pub fn identity() -> Result<Value, String> {
 
 pub fn expected_identity() -> Value {
     json!({
-        "kernel_release": KERNEL,
+        "kernel_release": KERNEL_SERIES,
         "dmi": {
             "sys_vendor": SYS_VENDOR,
             "board_name": BOARD_NAME,
@@ -75,9 +93,31 @@ pub fn expected_identity() -> Value {
     })
 }
 
+/// Validate an identity value against the compiled target constants.
+/// Callers must pass either the actual runtime identity (production entry
+/// points do this) or a manifest identity; the runtime release read is always
+/// performed and its failure is fatal (no compliant-series fallback). The
+/// manifest release may be either the exact release or the qualified series.
 pub fn check_identity(value: &Value) -> Result<(), String> {
-    if value != &expected_identity() {
-        return Err("机型、BIOS或内核已变化；此候选仅允许已验证的6.8.0-149分支".to_string());
+    let runtime = kernel_release()?;
+    let runtime_series = kernel_series(&runtime)
+        .ok_or_else(|| format!("无法从运行内核版本解析系列: {runtime}"))?;
+    if runtime_series != KERNEL_SERIES {
+        return Err(format!(
+            "当前内核系列 {runtime_series} 不在已验证范围（{KERNEL_SERIES}.x）"
+        ));
+    }
+    let release = value
+        .get("kernel_release")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "身份记录缺少 kernel_release".to_string())?;
+    if kernel_series(release).as_deref() != Some(KERNEL_SERIES) {
+        return Err(format!(
+            "机型、BIOS或内核系列与已验证配置不一致；仅接受 {KERNEL_SERIES}.x"
+        ));
+    }
+    if value.get("dmi") != expected_identity().get("dmi") {
+        return Err("机型或 BIOS 与已验证配置不一致".to_string());
     }
     Ok(())
 }
@@ -155,6 +195,55 @@ pub fn trusted_file(path: &Path, private: bool, limit: usize) -> Result<Vec<u8>,
         return Err("文件超过允许长度".to_string());
     }
     Ok(buf)
+}
+
+/// Verify that a path is a regular, root-owned file with safe permissions.
+/// Does not read the file contents. Symlinks are rejected (O_NOFOLLOW).
+pub fn trusted_metadata(path: &Path, private: bool) -> Result<(), String> {
+    let c_path = CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| format!("非法路径: {}", path.display()))?;
+    let fd = unsafe {
+        libc::open(
+            c_path.as_ptr(),
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
+        )
+    };
+    if fd < 0 {
+        return Err(format!(
+            "打开文件失败 {}: {}",
+            path.display(),
+            std::io::Error::last_os_error()
+        ));
+    }
+    let file = unsafe { File::from_raw_fd(fd) };
+    let meta = file
+        .metadata()
+        .map_err(|e| format!("stat 失败 {}: {e}", path.display()))?;
+    let forbidden: u32 = if private { 0o077 } else { 0o022 };
+    if !meta.is_file() || meta.uid() != 0 || (meta.mode() & forbidden) != 0 {
+        return Err(format!(
+            "文件必须由root持有且不可由其他用户修改: {}",
+            path.display()
+        ));
+    }
+    // Resolve the path once, then require every ancestor directory to be
+    // root-owned and not group/other writable (symlinked ancestors included
+    // through canonicalization).
+    let canonical = fs::canonicalize(path)
+        .map_err(|e| format!("解析路径失败 {}: {e}", path.display()))?;
+    let mut ancestor = canonical.parent();
+    while let Some(dir) = ancestor {
+        let meta = fs::symlink_metadata(dir)
+            .map_err(|e| format!("stat 父目录失败 {}: {e}", dir.display()))?;
+        if !meta.is_dir() || meta.uid() != 0 || (meta.mode() & 0o022) != 0 {
+            return Err(format!(
+                "父目录必须由root持有且不可由其他用户写入: {}",
+                dir.display()
+            ));
+        }
+        ancestor = dir.parent();
+    }
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -344,13 +433,28 @@ pub fn run_command_timeout(
     timeout: Duration,
 ) -> Result<CmdOutput, String> {
     const MAX_PIPE_BYTES: usize = 262_144;
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
-        // Only the service's main process reports readiness to systemd.
+        // Never forward service-manager or kmod tuning environment to helpers.
         .env_remove("NOTIFY_SOCKET")
+        .env_remove("MODPROBE_OPTIONS")
+        .env_remove("LD_PRELOAD")
+        .env_remove("LD_LIBRARY_PATH")
+        .env_remove("LD_AUDIT")
+        .env_remove("SYSTEMD_UNIT_PATH")
+        .env_remove("SYSTEMD_BUS_ADDRESS")
+        .env_remove("DBUS_SYSTEM_BUS_ADDRESS")
+        .env_remove("DBUS_SESSION_BUS_ADDRESS")
+        .env_remove("GLIBC_TUNABLES")
+        .env_remove("LD_DEBUG")
+        .env_remove("GCONV_PATH")
+        .env_remove("LOCPATH")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    command.process_group(0);
+    let mut child = command
         .spawn()
         .map_err(|e| format!("执行 {program} 失败: {e}"))?;
 
@@ -358,6 +462,10 @@ pub fn run_command_timeout(
     let err_pipe = child.stderr.take();
     for fd in [out_pipe.as_ref().map(AsRawFd::as_raw_fd), err_pipe.as_ref().map(AsRawFd::as_raw_fd)].into_iter().flatten() {
         if let Err(e) = set_nonblock(fd) {
+            let pid = child.id() as libc::pid_t;
+            unsafe {
+                libc::kill(-pid, libc::SIGKILL);
+            }
             let _ = child.kill();
             let _ = child.wait();
             return Err(format!("设置子进程管道失败: {e}"));
@@ -385,6 +493,10 @@ pub fn run_command_timeout(
             Ok(Some(st)) => break st,
             Ok(None) => {
                 if Instant::now() >= deadline {
+                    let pid = child.id() as libc::pid_t;
+                    unsafe {
+                        libc::kill(-pid, libc::SIGKILL);
+                    }
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(format!("命令超时 ({}ms): {program}", timeout.as_millis()));
@@ -412,12 +524,16 @@ pub fn run_command_timeout(
                 let rem_ms = deadline
                     .saturating_duration_since(Instant::now())
                     .as_millis()
-                    .clamp(1, 20) as libc::c_int;
+                    .clamp(1, 50) as libc::c_int;
                 unsafe {
                     let _ = libc::poll(pfds.as_mut_ptr(), 2, rem_ms);
                 }
             }
             Err(e) => {
+                let pid = child.id() as libc::pid_t;
+                unsafe {
+                    libc::kill(-pid, libc::SIGKILL);
+                }
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(format!("等待 {program} 失败: {e}"));
@@ -440,6 +556,7 @@ pub fn run_command_timeout(
 }
 
 pub fn check_acpi_healthy() -> Result<Value, String> {
+    trusted_metadata(Path::new("/usr/local/libexec/mechrevo-acpi-check"), false)?;
     let out = run_command_timeout(
         "/usr/local/libexec/mechrevo-acpi-check",
         &["--summary"],
@@ -516,4 +633,51 @@ pub fn turbo_socket_request(sock_path: &Path, request: &Value, timeout: Duration
         return Err("守护进程响应不完整或过长".to_string());
     }
     serde_json::from_slice(&buf).map_err(|e| format!("解析响应 JSON 失败: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kernel_series_parses_strictly() {
+        assert_eq!(kernel_series("6.8.0-155-generic").as_deref(), Some("6.8"));
+        assert_eq!(kernel_series("6.8").as_deref(), Some("6.8"));
+        assert_eq!(kernel_series("6.9.0-1").as_deref(), Some("6.9"));
+        assert_eq!(kernel_series("6.8foo"), None);
+        assert_eq!(kernel_series(""), None);
+        assert_eq!(kernel_series("6"), None);
+    }
+
+    #[test]
+    fn srcversion_shape_is_enforced() {
+        assert!(valid_srcversion("1EE06D31CAD01E28C1F49E2"));
+        assert!(valid_srcversion("deadbeef"));
+        assert!(!valid_srcversion("qualified-srcversion"));
+        assert!(!valid_srcversion("123"));
+        assert!(!valid_srcversion(""));
+    }
+
+    #[test]
+    fn check_identity_rejects_wrong_dmi() {
+        let mut value = expected_identity();
+        value["dmi"]["sys_vendor"] = json!("NOT-MECHREVO");
+        assert!(check_identity(&value).is_err());
+    }
+
+    #[test]
+    fn check_identity_tracks_runtime_series() {
+        let release = kernel_release().unwrap();
+        let runtime_series = kernel_series(&release);
+        let mut value = expected_identity();
+        if runtime_series.as_deref() == Some(KERNEL_SERIES) {
+            assert!(check_identity(&value).is_ok());
+            value["kernel_release"] = json!("6.8.0-999-generic");
+            assert!(check_identity(&value).is_ok());
+        }
+        value["kernel_release"] = json!("6.9");
+        assert!(check_identity(&value).is_err());
+        value["kernel_release"] = json!("6.8foo");
+        assert!(check_identity(&value).is_err());
+    }
 }

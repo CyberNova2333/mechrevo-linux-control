@@ -4,12 +4,12 @@
 //! wire-compatible with `system/mechrevo_turbo_backend.py` and `/run/mechrevo-turbo.sock`.
 
 use crate::common::{
-    atomic_write_json, check_identity, check_powerd_active, check_runtime, expected_identity,
-    identity, run_command_timeout, trusted_file, turbo_socket_request, unix_time_secs, LockError,
-    RootFlock, PROFILE_LOCK, TURBO_DEVICE, TURBO_SOCKET,
+    atomic_write_json, check_identity, check_powerd_active, check_runtime,
+    identity, kernel_release, run_command_timeout, trusted_file, trusted_metadata,
+    turbo_socket_request, unix_time_secs, valid_srcversion, LockError, RootFlock, PROFILE_LOCK,
+    TURBO_DEVICE, TURBO_SOCKET,
 };
 use crate::oem_scheduler::{advance, LoadSample, Operation, SchedulerState};
-use crate::sha256::sha256_hex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::ffi::{CString, OsStr};
@@ -53,8 +53,10 @@ pub fn validate_status(data: Value) -> Result<Value, String> {
     if obj.get("abi").and_then(|v| v.as_i64()) != Some(1) {
         return Err("内核lease协议版本不匹配；旧experimental桥不可使用".to_string());
     }
-    if obj.get("read_rc").and_then(|v| v.as_i64()).unwrap_or(0) != 0 {
-        return Err("内核固件状态读取失败".to_string());
+    match obj.get("read_rc").and_then(|v| v.as_i64()) {
+        Some(0) => {}
+        Some(_) => return Err("内核固件状态读取失败".to_string()),
+        None => return Err("桥状态缺少有效整数: read_rc".to_string()),
     }
     for key in [
         "active",
@@ -100,6 +102,9 @@ pub fn validate_status(data: Value) -> Result<Value, String> {
 }
 
 pub fn check_qualification(path: &Path, require_loaded: bool) -> Result<Value, String> {
+    // Bind the manifest to this machine before trusting any evidence flags.
+    let runtime = crate::common::identity()?;
+    check_identity(&runtime)?;
     let raw = trusted_file(path, true, 65_536)?;
     let data: Value =
         serde_json::from_slice(&raw).map_err(|_| "性能调度验证清单格式不匹配".to_string())?;
@@ -109,14 +114,14 @@ pub fn check_qualification(path: &Path, require_loaded: bool) -> Result<Value, S
     const EXPECTED: &[&str] = &[
         "version",
         "identity",
-        "driver_sha256",
+        "driver_srcversion",
         "combined_budget_verified",
         "lease_recovery_verified",
         "oem_ack_verified",
     ];
     if obj.len() != EXPECTED.len()
         || EXPECTED.iter().any(|k| !obj.contains_key(*k))
-        || obj["version"].as_i64() != Some(1)
+        || obj["version"].as_i64() != Some(2)
     {
         return Err("性能调度验证清单格式不匹配".to_string());
     }
@@ -130,11 +135,11 @@ pub fn check_qualification(path: &Path, require_loaded: bool) -> Result<Value, S
             return Err("GPU联动、lease恢复和OEM ACK必须分别通过实机验收".to_string());
         }
     }
-    let Some(digest) = obj["driver_sha256"].as_str() else {
-        return Err("驱动验证哈希无效".to_string());
+    let Some(expected_srcver) = obj["driver_srcversion"].as_str() else {
+        return Err("驱动源码版本无效".to_string());
     };
-    if digest.len() != 64 || !digest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-        return Err("驱动验证哈希无效".to_string());
+    if !valid_srcversion(expected_srcver) {
+        return Err("驱动源码版本无效".to_string());
     }
 
     let mod_out = run_command_timeout(
@@ -146,9 +151,20 @@ pub fn check_qualification(path: &Path, require_loaded: bool) -> Result<Value, S
         return Err("查询内核驱动路径失败".to_string());
     }
     let module_path = PathBuf::from(mod_out.stdout.trim());
-    let ko_bytes = trusted_file(&module_path, false, 16 * 1024 * 1024)?;
-    if sha256_hex(&ko_bytes) != digest {
-        return Err("驱动文件与验收清单不一致".to_string());
+    trusted_metadata(&module_path, false)?;
+
+    // The kernel enforces vermagic on normal modprobe; verify it here as well
+    // so a forced/incorrectly installed module cannot pass the gate.
+    let runtime_release = kernel_release()?;
+    let vermagic_out = run_command_timeout(
+        "/usr/sbin/modinfo",
+        &["-F", "vermagic", module_path.to_str().unwrap_or("")],
+        Duration::from_secs(2),
+    )?;
+    let vermagic = vermagic_out.stdout.trim();
+    let vermagic_kernel = vermagic.split_whitespace().next().unwrap_or_default();
+    if vermagic_out.code != 0 || vermagic_kernel != runtime_release {
+        return Err("驱动 vermagic 与运行内核不一致".to_string());
     }
 
     let ver_out = run_command_timeout(
@@ -158,12 +174,15 @@ pub fn check_qualification(path: &Path, require_loaded: bool) -> Result<Value, S
     )?;
     let srcver = ver_out.stdout.trim();
     if ver_out.code != 0 || srcver.is_empty() {
-        return Err("已加载驱动与验收文件版本不一致".to_string());
+        return Err("无法读取驱动源码版本".to_string());
+    }
+    if !srcver.eq_ignore_ascii_case(expected_srcver) {
+        return Err("驱动源码版本与验收清单不一致".to_string());
     }
     if require_loaded {
         let loaded_ver = fs::read_to_string("/sys/module/mechrevo_turbo_lease/srcversion")
             .map_err(|_| "已加载驱动与验收文件版本不一致".to_string())?;
-        if loaded_ver.trim() != srcver {
+        if !loaded_ver.trim().eq_ignore_ascii_case(srcver) {
             return Err("已加载驱动与验收文件版本不一致".to_string());
         }
     }
@@ -371,14 +390,40 @@ impl<D: TurboDevice> Controller<D> {
         let mut e1 = Map::new();
         e1.insert("reason".into(), json!(reason));
         self.save_record("releasing", e1)?;
-        let status = self.device.command("release")?;
+        // A failed release command may still leave the kernel fully released
+        // (for example when restore_skipped is non-zero but last_rc reports it).
+        // Re-read the state before deciding to keep the recovery journal.
+        let status = match self.device.command("release") {
+            Ok(status) => status,
+            Err(command_err) => match self.device.status() {
+                Ok(status)
+                    if status["active"].as_bool() != Some(true)
+                        && status["recovery_needed"].as_bool() != Some(true) =>
+                {
+                    eprintln!(
+                        "mechrevo-turbod: release reported an error but kernel state is released: {command_err}"
+                    );
+                    status
+                }
+                _ => return Err(command_err),
+            },
+        };
         if status["active"].as_bool() == Some(true)
             || status["recovery_needed"].as_bool() == Some(true)
         {
             return Err("内核lease仍活跃或恢复未完成，保留恢复日志".to_string());
         }
+        let restore_rc = status["restore_rc"].as_i64().unwrap_or(0);
+        let restore_skipped = status["restore_skipped"].as_u64().unwrap_or(0);
+        if restore_rc != 0 || restore_skipped != 0 {
+            eprintln!(
+                "mechrevo-turbod: lease released with restore_rc={restore_rc}, restore_skipped=0x{restore_skipped:x}"
+            );
+        }
         let mut e2 = Map::new();
         e2.insert("reason".into(), json!(reason));
+        e2.insert("restore_rc".into(), json!(restore_rc));
+        e2.insert("restore_skipped".into(), json!(restore_skipped));
         e2.insert("final".into(), status.clone());
         self.save_record("released", e2)?;
         println!(
@@ -387,6 +432,8 @@ impl<D: TurboDevice> Controller<D> {
                 "event": "turbo_released",
                 "reason": reason,
                 "stop_reason": status.get("stop_reason").cloned().unwrap_or(Value::Null),
+                "restore_rc": restore_rc,
+                "restore_skipped": restore_skipped,
             })
         );
         self.journal.clear();
@@ -523,6 +570,7 @@ impl<D: TurboDevice> Controller<D> {
             };
 
             let game_supported = status["game_supported"].as_bool() == Some(true);
+            let round_adapter = status["round_adapter"].as_bool() == Some(true);
             let mut replies: HashMap<Operation, u8> = HashMap::new();
             replies.insert(Operation::CombinedOn, 0);
             replies.insert(Operation::CombinedOff, 0);
@@ -530,8 +578,13 @@ impl<D: TurboDevice> Controller<D> {
             let final_state;
 
             loop {
-                let transition =
-                    advance(self.state, Some(sample), &replies, true, game_supported)?;
+                let transition = advance(
+                    self.state,
+                    Some(sample),
+                    &replies,
+                    round_adapter,
+                    game_supported,
+                )?;
                 if transition.operations.len() < executed.len()
                     || transition.operations[..executed.len()] != executed[..]
                 {
@@ -909,7 +962,7 @@ pub fn doctor() -> Result<Value, String> {
         "candidate": true,
         "auth_required": "root for live operations",
         "identity": current,
-        "identity_matches": current == expected_identity(),
+        "identity_matches": check_identity(&current).is_ok(),
         "bridge_exists": Path::new(TURBO_DEVICE).exists(),
         "qualification_exists": Path::new(QUALIFICATION_PATH).exists(),
         "daemon_socket_exists": Path::new(TURBO_SOCKET).exists(),
@@ -924,6 +977,7 @@ pub fn client_request(request: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::expected_identity;
 
     struct FakeDevice {
         st: Value,

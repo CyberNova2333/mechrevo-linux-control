@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
-//! Minimal dependency-free FIPS 180-4 SHA-256 implementation for verifying
-//! the qualified `mechrevo_turbo_lease` kernel module digest.
+//! Minimal dependency-free FIPS 180-4 SHA-256 implementation used for
+//! ACPI table/evidence digests.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

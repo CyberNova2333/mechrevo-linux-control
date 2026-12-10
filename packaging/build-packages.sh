@@ -356,7 +356,8 @@ if [[ "$BUILD_SYSTEM_BUNDLE" == "1" ]]; then
   echo "==> Packing root system-daemon companion archive"
   SYS_BUNDLE_NAME="mechrevo-system-daemon-${ASSET_VERSION}-linux-${ARCH_RPM}"
   SYS_STAGE="$WORK_DIR/$SYS_BUNDLE_NAME"
-  mkdir -p "$SYS_STAGE/libexec" "$SYS_STAGE/systemd" "$SYS_STAGE/polkit" "$SYS_STAGE/licenses"
+  mkdir -p "$SYS_STAGE/libexec" "$SYS_STAGE/systemd" "$SYS_STAGE/systemd/dropins" \
+    "$SYS_STAGE/polkit" "$SYS_STAGE/config" "$SYS_STAGE/dkms" "$SYS_STAGE/licenses"
 
   for bin in \
     mechrevo-turbod \
@@ -384,6 +385,29 @@ if [[ "$BUILD_SYSTEM_BUNDLE" == "1" ]]; then
 
   install -m 0644 "$REPO_DIR/system/org.cybernova.mechrevo.profile.policy" \
     "$SYS_STAGE/polkit/org.cybernova.mechrevo.profile.policy"
+  install -m 0644 "$REPO_DIR/system/49-mechrevo-profile.rules" \
+    "$SYS_STAGE/polkit/49-mechrevo-profile.rules"
+
+  # Kernel lease module + DKMS metadata (built per target kernel on install).
+  for f in dkms.conf Makefile mechrevo_turbo_lease.c README.md build-manifest.json; do
+    install -m 0644 "$REPO_DIR/system/mechrevo-turbo-driver/$f" "$SYS_STAGE/dkms/$f"
+  done
+  install -m 0600 "$REPO_DIR/system/mechrevo-turbo-validation.example.json" \
+    "$SYS_STAGE/config/mechrevo-turbo-validation.example.json"
+
+  # Sleep/hibernate and NVIDIA Dynamic Boost integration assets.
+  install -m 0644 "$REPO_DIR/system/70-mechrevo-hibernate-shutdown.conf" \
+    "$SYS_STAGE/config/70-mechrevo-hibernate-shutdown.conf"
+  install -m 0644 "$REPO_DIR/system/nvidia-dkms.conf" "$SYS_STAGE/config/nvidia-dkms.conf"
+  install -m 0644 "$REPO_DIR/system/nvidia-dbus.conf" "$SYS_STAGE/config/nvidia-dbus.conf"
+  install -m 0644 "$REPO_DIR/system/nvidia-powerd.service" \
+    "$SYS_STAGE/systemd/nvidia-powerd.service"
+
+  while IFS= read -r -d '' f; do
+    rel="${f#"$REPO_DIR/system/dropins/"}"
+    install -D -m 0644 "$f" "$SYS_STAGE/systemd/dropins/$rel"
+  done < <(find "$REPO_DIR/system/dropins" -type f -print0)
+  install -m 0755 "$REPO_DIR/system/install-system.sh" "$SYS_STAGE/install-system.sh"
   install -m 0644 "$REPO_DIR/LICENSE" "$SYS_STAGE/licenses/LICENSE"
   install -m 0644 "$REPO_DIR/LICENSE-ADDITIONAL_TERMS-zh-CN.md" \
     "$SYS_STAGE/licenses/LICENSE-ADDITIONAL_TERMS-zh-CN.md"

@@ -5,7 +5,7 @@ Before=sleep.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/libexec/mechrevo-profile-helper reset
-TimeoutStartSec=10
+TimeoutStartSec=60
 
 [Install]
 RequiredBy=sleep.target
