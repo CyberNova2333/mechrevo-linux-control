@@ -27,9 +27,4 @@
 - [ ] 遵循本仓库现行提交、署名、签名与分支要求；未绕过测试或安全门禁。
 - [ ] 未引入凭据、个人敏感数据、未经授权的第三方素材；新增第三方内容已记录来源及有效许可。
 
-## 贡献与授权 / Contribution and licensing
-
-- [ ] 我拥有提交内容所需的授权权限，并按适用的组件许可证（用户态及文档为 `Apache-2.0`，内核模块为 `GPL-2.0-only`）与贡献指南提供贡献。 / I have the necessary rights and submit under the applicable component licenses (`Apache-2.0` for userspace/docs, `GPL-2.0-only` for the kernel module) and contribution policy.
-
-<!-- 如引入第三方组件或需在 NOTICE 中保留的声明，请按 CONTRIBUTING.md 与 ASSETS_LICENSES.md 如实列明来源及有效许可。 -->
-第三方声明或署名补充（如适用）/ Third-party or NOTICE attribution (if applicable):
+<!-- 提交贡献适用本仓库标准许可证：用户态及文档为 Apache-2.0（见 LICENSE 与 NOTICE），内核模块 mechrevo_turbo_lease.c 为 GPL-2.0-only。如引入第三方组件或需在 NOTICE 中保留声明，请按 CONTRIBUTING.md 与 ASSETS_LICENSES.md 记录来源及原有效许可。 -->
