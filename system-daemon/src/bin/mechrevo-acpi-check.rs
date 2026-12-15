@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+// SPDX-License-Identifier: Apache-2.0
+// This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 
 use mechrevo_system_daemon::acpi_check::{collect, summarize, ACPI_CAPTURE_DIR, ACPI_TABLES_DIR};
 use serde_json::json;

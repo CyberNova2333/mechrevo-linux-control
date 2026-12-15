@@ -1,5 +1,5 @@
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<!-- MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md. -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- MECHREVO Linux Control — see LICENSE and NOTICE. -->
 <script setup lang="ts">
 import { onMounted, onUnmounted, shallowRef } from "vue";
 import App from "../App.vue";
@@ -33,8 +33,8 @@ function reset() { window.location.reload(); }
     <div class="demo-application"><App /></div>
     <footer class="demo-footer">
       CyberNova · MECHREVO Linux Control · 独立开源项目，与机械革命官方无隶属或背书关系。
-      <a href="./LICENSE">GNU AGPLv3</a> · <a href="./LICENSE-ADDITIONAL_TERMS-zh-CN.md">项目附加条款</a> ·
-      <a href="./LICENSE-ADDITIONAL_TERMS-en.md" lang="en">Additional terms</a> ·
+      <a href="./LICENSE">Apache-2.0</a> · <a href="./NOTICE">NOTICE 声明</a> ·
+      <a href="./ASSETS_LICENSES.md">资产与上游许可清单</a> ·
       <a href="./source-receipt.json">来源回执</a> · <a :href="sourceUrl + '/README.md'" target="_blank" rel="noopener noreferrer">原生安装说明</a>
     </footer>
   </div>

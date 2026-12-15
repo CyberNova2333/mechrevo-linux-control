@@ -1,0 +1,28 @@
+MECHREVO Linux Control
+Copyright (c) 2026 CyberNova (https://github.com/CyberNova2333)
+
+This product includes software developed by CyberNova for the
+MECHREVO Linux Control project (https://github.com/CyberNova2333/mechrevo-linux-control),
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Separate / Upstream License Boundaries:
+
+1. Linux Kernel Module (`GPL-2.0-only`):
+   - `system/mechrevo-turbo-driver/mechrevo_turbo_lease.c`
+   Licensed exclusively under the GNU General Public License v2.0 only
+   (`GPL-2.0-only`, `MODULE_LICENSE("GPL")`; full text in `licenses/GPL-2.0.txt`).
+   It is built out-of-tree against Linux kernel headers and communicates with
+   Apache-2.0 user-space components strictly across the kernel/user-space
+   boundary (character device / ioctl / sysfs) without linking.
+
+2. Upstream `iteglow` Base Code (`MIT`):
+   - `iteglow/` derives from `iteglow` by Jean Elsner
+     (Copyright (c) 2026 Jean Elsner), originally licensed under the MIT License
+     (full upstream license preserved in `iteglow/LICENSE`). CyberNova's
+     additions and modifications in `iteglow/` are licensed under Apache-2.0.
+
+3. Public Demo Frontend Dependencies & Supplements (`licenses/public-demo/`):
+   - Supplemental license texts and metadata for bundled MIT npm packages
+     (`css-render`, `@css-render/plugin-bem`, `@css-render/vue3-ssr`, `vdirs`)
+     are preserved in `licenses/public-demo/` alongside `THIRD_PARTY_NOTICES.txt`
+     emitted with the public demo artifact.

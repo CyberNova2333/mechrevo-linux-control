@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 # Run from dist/ with the expected release version.
 set -euo pipefail
 
@@ -67,6 +67,9 @@ bundle_members=(
   "$bundle/dkms/build-manifest.json"
   "$bundle/install-system.sh"
   "$bundle/licenses/LICENSE"
+  "$bundle/licenses/NOTICE"
+  "$bundle/licenses/ASSETS_LICENSES.md"
+  "$bundle/licenses/GPL-2.0.txt"
 )
 tar -tzf "$bundle.tar.gz" "${bundle_members[@]}"
 bundle_listing=$(tar -tvzf "$bundle.tar.gz")

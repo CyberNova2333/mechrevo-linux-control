@@ -4035,8 +4035,8 @@ index 0000000..f2e573a
 +read or write hardware. The caller supplies samples and *explicit* firmware
 +reply bytes; replies used for simulation must not be presented as observations.
 +
-+Evidence: research/firmware-link-20261115/decoded-source/sysmanager-restored.cs,
-+MySystemManager.cpugpuDTRunTimer_Elapsed (lines 1878-2010). Temperatures, water
++Model basis: documented OEM 1.5-second CPUGPU workload-scheduler state
++transitions and ACK contract (0xBB on / 0xAA off). Temperatures, water
 +cooling, ACPI notifications and GPU power budgets belong to other layers and
 +are intentionally not inferred here. A request is not proof of hardware effect.
 +"""

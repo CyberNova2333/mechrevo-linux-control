@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+# SPDX-License-Identifier: Apache-2.0
+# This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 """Physical 101-key layout (MEZone_3p1nd_101) and per-key matrix presets.
 
 All matrix cell coordinates use the logical top-to-bottom 6x21 grid

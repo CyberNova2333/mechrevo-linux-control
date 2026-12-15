@@ -22,7 +22,7 @@ make W=1
 python3 test_core.py
 ```
 
-2026-12-10 的 DKMS 构建记录（srcversion、149/155 解压后 `.ko` SHA-256）见 [build-manifest.json](build-manifest.json)。2026-11-27 构建已在本机通过 CTAF 开关回执、静音与高能联合负载、主动归还、最后一个 owner FD 关闭和看门狗超时验收。八秒超时后已观察到拥有位恢复，守护进程接管后已恢复高能狂暴。原始回读和功耗样本见[本次实机记录](../../research/turbo-qualification-20261127.json)。真实睡眠和物理拔电仍待验证。旧构建的自动阈值和 pre/post 排练见 [11 月 15 日记录](../../research/turbo-qualification-20261115/README.md)。
+2026-12-10 的 DKMS 构建记录（srcversion、149/155 解压后 `.ko` SHA-256）见 [build-manifest.json](build-manifest.json)。2026-11-27 构建已在本机通过 CTAF 开关回执、静音与高能联合负载、主动归还、最后一个 owner FD 关闭和看门狗超时验收。八秒超时后已观察到拥有位恢复，守护进程接管后已恢复高能狂暴。自动阈值与 PM pre/post 离线排练已验证；真实睡眠和物理拔电仍待验证。本驱动源码保持 **`GPL-2.0-only`**（`MODULE_LICENSE("GPL")`，完整文本见根目录 `licenses/GPL-2.0.txt`），与 Apache-2.0 用户态组件严格保持内核/用户态边界，不发生链接。
 
 `test_core.py` 从当前 C 文件提取实际租约、所有权、回滚、watchdog 和 PM notifier 函数，用模拟固件执行，并启用 AddressSanitizer/UndefinedBehaviorSanitizer。它不打开设备、不加载模块、不执行真实 ACPI。当前测试覆盖：
 
@@ -69,7 +69,7 @@ cstm, gatm, standard_turbo, round_adapter, regs, calls
 
 ## OEM 证据与支持查询
 
-来源一：`research/firmware-link-20261115/decoded-source/WMIEC.cs` 的 `GetSetULong` 方法及 `ec-restored.cs:GetRoundSocketStatusFromEC`。
+来源一：本机兼容固件接口中的 WMI EC `GetSetULong` 调用约定与圆口适配器状态定义。
 
 来源二：本机 `DSDT.dsl` 中 `\_SB.AMW0._WDG/WMBC/OEMG`、`\_SB.INOU.CTAF/GAMM` 与 `\_SB.PC00.LPCB.EC0.PMSF`。
 

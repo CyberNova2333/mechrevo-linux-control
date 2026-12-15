@@ -29,7 +29,7 @@
 
 ## 贡献与授权 / Contribution and licensing
 
-- [ ] 我拥有提交内容所需的授权权限，并按适用的原有许可证及贡献指南提供贡献。 / I have the necessary rights and submit under the applicable existing licenses and contribution policy.
+- [ ] 我拥有提交内容所需的授权权限，并按适用的组件许可证（用户态及文档为 `Apache-2.0`，内核模块为 `GPL-2.0-only`）与贡献指南提供贡献。 / I have the necessary rights and submit under the applicable component licenses (`Apache-2.0` for userspace/docs, `GPL-2.0-only` for the kernel module) and contribution policy.
 
-<!-- 如涉及 AGPL 附加条款，请按 CONTRIBUTING.md 分别写明附加要求和第 9.5–9.6 款有条件附加许可的授权材料、范围；未声明不推定同意。此处不改变既有许可。 -->
-附加条款授权（如适用）/ Additional terms (if applicable):
+<!-- 如引入第三方组件或需在 NOTICE 中保留的声明，请按 CONTRIBUTING.md 与 ASSETS_LICENSES.md 如实列明来源及有效许可。 -->
+第三方声明或署名补充（如适用）/ Third-party or NOTICE attribution (if applicable):

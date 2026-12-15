@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md.
+// SPDX-License-Identifier: Apache-2.0
+// MECHREVO Linux Control — see LICENSE and NOTICE.
 
 import assert from "node:assert/strict";
 import http from "node:http";

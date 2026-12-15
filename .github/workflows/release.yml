@@ -151,7 +151,7 @@ jobs:
           \`\`\`
 
           ---
-          Licensed under **GNU AGPL-3.0-only** with Additional Terms (\`LICENSE-ADDITIONAL_TERMS-zh-CN.md\`).
+          Userspace components and documentation are licensed under **Apache-2.0** (\`LICENSE\` and \`NOTICE\`); the Linux kernel module (\`mechrevo_turbo_lease.c\`) is licensed under **GPL-2.0-only** (\`licenses/GPL-2.0.txt\`).
           EOF
 
           {

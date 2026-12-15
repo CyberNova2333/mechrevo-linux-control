@@ -62,4 +62,4 @@ live启动必须同时满足：root；DMI三项完全匹配；内核位于6.8.x�
 
 生产 doctor 入口为 `/usr/local/libexec/mechrevo-turbo-helper doctor`；Python 源码仅作离线参考（`/usr/bin/python3 system/mechrevo-turbo-helper doctor` 不再代表部署门禁）。离线测试命令：`/usr/bin/python3 -m unittest discover -s tests -p 'test_turbo*.py' -v`。
 
-显式GAMM兼容实验观察到190/260W预算和130/140W GPU差异；本机实际OEM game support=0xAA，默认路径禁止GAMM。正式CTAF对照中静音约45W CPU+140W GPU、高能约75W CPU+140W GPU，190/260W仍是联合预算而非GPU直接功耗值。新bridge实机combined support=0x55、ON/OFF ACK=0xBB/0xAA，release/FD close/8秒超时均已回读确认拥有位恢复。常驻自动阈值ON/OFF、daemon终止释放、普通档/自定义转场及PM pre/post排练也已验证，证据与未验证范围见[实机资格记录](../research/turbo-qualification-20261115/README.md)；真实睡眠、物理失电仍不能用离线测试代替。
+显式GAMM兼容实验观察到190/260W预算和130/140W GPU差异；本机实际OEM game support=0xAA，默认路径禁止GAMM。正式CTAF对照中静音约45W CPU+140W GPU、高能约75W CPU+140W GPU，190/260W仍是联合预算而非GPU直接功耗值。新bridge实机combined support=0x55、ON/OFF ACK=0xBB/0xAA，release/FD close/8秒超时均已回读确认拥有位恢复。常驻自动阈值ON/OFF、daemon终止释放、普通档/自定义转场及PM pre/post排练也已验证；真实睡眠、物理失电仍不能用离线测试代替。

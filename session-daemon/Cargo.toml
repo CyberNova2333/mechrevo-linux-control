@@ -3,7 +3,7 @@ name = "iteglow-sessiond"
 version = "0.4.0"
 edition = "2021"
 description = "Unprivileged async Rust lighting restore, policy, hotkey-sync, and profile-rule session daemon for MECHREVO Linux Control"
-license = "AGPL-3.0-only"
+license = "Apache-2.0"
 
 [[bin]]
 name = "iteglow-sessiond"

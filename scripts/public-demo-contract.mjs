@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md.
+// SPDX-License-Identifier: Apache-2.0
+// MECHREVO Linux Control — see LICENSE and NOTICE.
 
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 export const PROJECT = "mechrevo-linux-control";
 export const REPOSITORY = "https://github.com/CyberNova2333/" + PROJECT;
-export const LICENSE_FILES = ["LICENSE","LICENSE-ADDITIONAL_TERMS-zh-CN.md","LICENSE-ADDITIONAL_TERMS-en.md","IMPLEMENTATION-GUIDE.zh-en.md","ASSETS_LICENSES.md"];
+export const LICENSE_FILES = ["LICENSE","NOTICE","ASSETS_LICENSES.md"];
 export const STATIC_FILES = ["CNAME",".nojekyll","index.html","source-receipt.json","runtime-dependencies.json","THIRD_PARTY_NOTICES.txt",...LICENSE_FILES];
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export function listFiles(root, prefix = "") {

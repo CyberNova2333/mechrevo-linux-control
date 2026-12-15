@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+// SPDX-License-Identifier: Apache-2.0
+// This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 //! Unprivileged async Rust BLE water-cooling daemon for MECHREVO LCT22002 / LCT21001.
 //!
 //! Drop-in replacement for `python3 -m iteglow.cli cooler daemon`:

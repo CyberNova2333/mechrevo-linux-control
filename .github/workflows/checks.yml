@@ -102,8 +102,8 @@ jobs:
           set -euo pipefail
           MISSING=0
           while IFS= read -r -d '' file; do
-            if ! head -n 3 "$file" | grep -q 'SPDX-License-Identifier: AGPL-3.0-only'; then
-              echo "error: missing AGPL-3.0-only SPDX header: $file" >&2
+            if ! head -n 3 "$file" | grep -q 'SPDX-License-Identifier: Apache-2.0'; then
+              echo "error: missing Apache-2.0 SPDX header: $file" >&2
               MISSING=1
             fi
           done < <(find watercooling-daemon/src watercooling-daemon/config/src session-daemon/src system-daemon/src iteglow-cli/src ui-tauri/src ui-tauri/src-tauri/src packaging \

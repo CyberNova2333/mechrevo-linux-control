@@ -5,10 +5,10 @@
 <h1 align="center">MECHREVO Linux Control (<code>mechrevo-linux-control</code>)</h1>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg" alt="License: AGPL-3.0-only" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
   <a href="#核心功能模块"><img src="https://img.shields.io/badge/Runtime-100%25%20Rust%20%2B%20Tauri%202-DE542C.svg" alt="100% Rust + Tauri 2" /></a>
   <a href="#核心功能模块"><img src="https://img.shields.io/badge/UI-Vue%203%20%2B%20Naive%20UI%20%2B%20TS-42B883.svg" alt="Vue 3 + Naive UI + TypeScript" /></a>
-  <a href="#核心功能模块"><img src="https://img.shields.io/badge/Kernel-C%20Module%20(GPL)-4A86CF.svg" alt="C Kernel Module" /></a>
+  <a href="licenses/GPL-2.0.txt"><img src="https://img.shields.io/badge/Kernel-C%20Module%20(GPL--2.0--only)-4A86CF.svg" alt="C Kernel Module (GPL-2.0-only)" /></a>
 </p>
 
 <p align="center">
@@ -84,15 +84,16 @@ iteglow cooler scan
 
 在 GitHub Actions 的「构建与发版」中，`tag` 可填写本次要发布的版本，例如 `1.0.0` 或 `v1.0.0`。正式发布时，两种写法都会生成 `v1.0.0` 标签和 `1.0.0` 发行包。留空时优先使用所选 Git 标签，在分支上则使用清单版本。默认勾选的 `dry_run` 用于构建演练，正式发布时取消勾选。
 
-> 安全约束与架构细节详见仓库内 [docs/lighting-policy.md](docs/lighting-policy.md)、[system/mechrevo-turbo-backend.md](system/mechrevo-turbo-backend.md) 与 [system/mechrevo-custom-gpu-backend.md](system/mechrevo-custom-gpu-backend.md)；历史实验与协议抓包取证保留在 [research/](research/) 目录下供溯源查阅。
+> 安全约束与架构细节详见仓库内 [docs/lighting-policy.md](docs/lighting-policy.md)、[system/mechrevo-turbo-backend.md](system/mechrevo-turbo-backend.md) 与 [system/mechrevo-custom-gpu-backend.md](system/mechrevo-custom-gpu-backend.md)。
 
 ---
 
 ## 开源协议 (License)
 
-- 本项目整体以 **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** 开源发布，完整协议文本见根目录 [LICENSE](LICENSE)。
-- 兼容组件声明：
+- 本项目用户态控制台、Rust 守护进程、命令行工具、`iteglow/` 二次开发增量代码、系统服务脚本、公开界面样例与文档总体采用 **Apache License 2.0 (`Apache-2.0`)** 开源发布，完整协议文本见根目录 [LICENSE](LICENSE)，项目声明与署名保留见 [NOTICE](NOTICE)。
+- 兼容组件与多许可边界声明：
   - `iteglow/` 目录基于上游 **MIT License** 的 [iteglow](https://github.com/JeanElsner/iteglow)（保留 [iteglow/LICENSE](iteglow/LICENSE)）进行深度二次开发，并将补丁同步至 [system/iteglow-0.3.2-mechrevo.patch](system/iteglow-0.3.2-mechrevo.patch)。
-  - `system/mechrevo-turbo-driver/mechrevo_turbo_lease.c` 为 Linux 内核模块源码，保持 `MODULE_LICENSE("GPL")`。
-
-- **附加条款与资产规则**：本项目依据 GNU AGPLv3 第 7 条适用 [`LICENSE-ADDITIONAL_TERMS-zh-CN.md`](LICENSE-ADDITIONAL_TERMS-zh-CN.md)（英文参考译文：[`LICENSE-ADDITIONAL_TERMS-en.md`](LICENSE-ADDITIONAL_TERMS-en.md)，以简体中文完整版正文为准），对来源陈述、修改标识、禁止冒充、扩展模块有条件附加许可及项目标识边界作出补充说明；工程落地参考见 [`IMPLEMENTATION-GUIDE.zh-en.md`](IMPLEMENTATION-GUIDE.zh-en.md)，人员署名、AI 辅助工具、上游/第三方代码及独立美术字体与标识资产综合清单见 [`ASSETS_LICENSES.md`](ASSETS_LICENSES.md)。附加要求与第 9.5–9.6 款附加许可豁免均分别核实相应版权持有人有效授权，未取得该等授权的第三方或上游材料仍受其原有有效许可约束。
+  - `system/mechrevo-turbo-driver/mechrevo_turbo_lease.c` 为独立 Linux 内核模块源码，保持 **`GPL-2.0-only`**（`MODULE_LICENSE("GPL")`；完整文本见 [licenses/GPL-2.0.txt](licenses/GPL-2.0.txt)），仅通过字符设备 `/dev/mechrevo-turbo` 与 sysfs/WMI 边界交互，不与用户态程序链接。
+  - `licenses/public-demo/` 保留公开界面样例所需第三方前端依赖（MIT）的补充声明与原文索引。
+  - 历史已发布版本曾按当时的 `AGPL-3.0-only` 及其附加条款公开发布；本次许可证调整不溯及撤销此前已发行版本依法授予的有效许可。
+- 人员署名、AI 辅助工具、上游/第三方代码及独立资产综合清单见 [`ASSETS_LICENSES.md`](ASSETS_LICENSES.md)。

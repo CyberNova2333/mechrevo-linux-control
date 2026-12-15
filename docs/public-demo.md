@@ -44,7 +44,7 @@ node scripts/verify-public-demo.mjs --url https://mechrevo-linux-control.cbnv.me
 
 ## 本项目许可边界
 
-五份项目许可/署名文件原样随产物提供。构建从实际浏览器模块图确定依赖及其精确版本，将上游随包 LICENSE/COPYING/NOTICE 原文汇总到 `THIRD_PARTY_NOTICES.txt`，对应列表为 `runtime-dependencies.json`。第三方代码按其原有效许可提供，不纳入项目新附加要求。Lucide 包保留完整 ISC/其所含原始声明；ResizeObserver 的 Apache-2.0 原文保留；其余以实际清单为准。没有打包字体文件。
+三份项目许可与署名文件（`LICENSE`、`NOTICE`、`ASSETS_LICENSES.md`）原样随产物提供。构建从实际浏览器模块图确定依赖及其精确版本，将上游随包 LICENSE/COPYING/NOTICE 原文汇总到 `THIRD_PARTY_NOTICES.txt`，对应列表为 `runtime-dependencies.json`。第三方代码按其原有效许可提供，不受本项目 Apache-2.0 声明改变其原有许可。Lucide 包保留完整 ISC/其所含原始声明；ResizeObserver 的 Apache-2.0 原文保留；其余以实际清单为准。没有打包字体文件。
 
 现有 css-render、plugin-bem、vue3-ssr 的 0.15.14 npm 包缺少许可证文件，补充同一上游精确 tag commit `4fd3b95ecedb17bffafabc00e93ce6eab843e716` 的根 MIT 原文。vdirs 0.1.8 npm 包与已审上游快照没有 LICENSE 或版权声明；保留原 package.json（SHA-256 `b85d094321ef6404248ae11689005484fcffb646bb3b3afe1348337f98f13761`）中 MIT/author 声明，并把标准 MIT 正文明确标为补充参考文本。不会声称其为包自带 LICENSE、编造 copyright 年份/主体或某 tag 对应 0.1.8 源码。仅该精确包元数据允许这一例外；其他缺失/变化继续构建失败。具体来源见 [许可补充索引](../licenses/public-demo/sources.json)。
 

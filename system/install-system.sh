@@ -1,6 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: AGPL-3.0-only
-# This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms.
+# SPDX-License-Identifier: Apache-2.0
+# This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 #
 # Install the companion system archive produced by BUILD_SYSTEM_BUNDLE=1.
 # Run as root from the extracted archive directory. The active qualification

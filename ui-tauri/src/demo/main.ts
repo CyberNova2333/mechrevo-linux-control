@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md.
+// SPDX-License-Identifier: Apache-2.0
+// MECHREVO Linux Control — see LICENSE and NOTICE.
 
 import { createApp } from "vue";
 import DemoShell from "./DemoShell.vue";

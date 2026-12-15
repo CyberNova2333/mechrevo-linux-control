@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: AGPL-3.0-only
-# This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+# SPDX-License-Identifier: Apache-2.0
+# This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 set -euo pipefail
 umask 022
 
@@ -150,10 +150,8 @@ EOF
   install -m 0644 "$REPO_DIR/system/bluez-le-timeout.conf.example" \
     "$root/usr/share/doc/$PKG_NAME/bluez-le-timeout.conf.example"
   install -m 0644 "$REPO_DIR/LICENSE" "$root/usr/share/doc/$PKG_NAME/LICENSE"
-  install -m 0644 "$REPO_DIR/LICENSE-ADDITIONAL_TERMS-zh-CN.md" \
-    "$root/usr/share/doc/$PKG_NAME/LICENSE-ADDITIONAL_TERMS-zh-CN.md"
-  install -m 0644 "$REPO_DIR/LICENSE-ADDITIONAL_TERMS-en.md" \
-    "$root/usr/share/doc/$PKG_NAME/LICENSE-ADDITIONAL_TERMS-en.md"
+  install -m 0644 "$REPO_DIR/NOTICE" "$root/usr/share/doc/$PKG_NAME/NOTICE"
+  install -m 0644 "$REPO_DIR/ASSETS_LICENSES.md" "$root/usr/share/doc/$PKG_NAME/ASSETS_LICENSES.md"
   install -m 0644 "$REPO_DIR/iteglow/LICENSE" "$root/usr/share/doc/$PKG_NAME/LICENSE-iteglow-upstream-MIT"
 }
 
@@ -218,7 +216,7 @@ Name:           $PKG_NAME
 Version:        $NATIVE_VERSION
 Release:        1
 Summary:        MECHREVO Linux Control Center and async Rust BLE water-cooling daemon
-License:        AGPL-3.0-only
+License:        Apache-2.0
 URL:            https://github.com/CyberNova2333/mechrevo-linux-control
 Requires:       bluez, webkit2gtk4.1, gtk3, dbus-libs, polkit
 
@@ -409,10 +407,9 @@ if [[ "$BUILD_SYSTEM_BUNDLE" == "1" ]]; then
   done < <(find "$REPO_DIR/system/dropins" -type f -print0)
   install -m 0755 "$REPO_DIR/system/install-system.sh" "$SYS_STAGE/install-system.sh"
   install -m 0644 "$REPO_DIR/LICENSE" "$SYS_STAGE/licenses/LICENSE"
-  install -m 0644 "$REPO_DIR/LICENSE-ADDITIONAL_TERMS-zh-CN.md" \
-    "$SYS_STAGE/licenses/LICENSE-ADDITIONAL_TERMS-zh-CN.md"
-  install -m 0644 "$REPO_DIR/LICENSE-ADDITIONAL_TERMS-en.md" \
-    "$SYS_STAGE/licenses/LICENSE-ADDITIONAL_TERMS-en.md"
+  install -m 0644 "$REPO_DIR/NOTICE" "$SYS_STAGE/licenses/NOTICE"
+  install -m 0644 "$REPO_DIR/ASSETS_LICENSES.md" "$SYS_STAGE/licenses/ASSETS_LICENSES.md"
+  install -m 0644 "$REPO_DIR/licenses/GPL-2.0.txt" "$SYS_STAGE/licenses/GPL-2.0.txt"
 
   tar -C "$WORK_DIR" -czf "$DIST_DIR/${SYS_BUNDLE_NAME}.tar.gz" "$SYS_BUNDLE_NAME"
   artifacts+=("${SYS_BUNDLE_NAME}.tar.gz")

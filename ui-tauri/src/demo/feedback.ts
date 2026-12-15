@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md.
+// SPDX-License-Identifier: Apache-2.0
+// MECHREVO Linux Control — see LICENSE and NOTICE.
 
 export interface DemoAction { sequence: number; message: string; }
 let current: DemoAction = { sequence: 0, message: "原创固定样例已载入；所有操作仅影响本页内存。" };

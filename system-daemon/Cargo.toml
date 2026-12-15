@@ -3,7 +3,7 @@ name = "mechrevo-system-daemon"
 version = "0.4.0"
 edition = "2021"
 description = "Lightweight native Rust root system daemons and helpers for MECHREVO Linux Control"
-license = "AGPL-3.0-only"
+license = "Apache-2.0"
 
 [[bin]]
 name = "mechrevo-turbod"

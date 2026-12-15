@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+// SPDX-License-Identifier: Apache-2.0
+// This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 //! Qualified `mechrevo_turbo_lease` kernel module lifecycle protocol (`prepare`, `pre`, `post`),
 //! wire-compatible with `system/mechrevo_turbo_lifecycle.py` and `system/mechrevo-turbo-lifecycle`.
 

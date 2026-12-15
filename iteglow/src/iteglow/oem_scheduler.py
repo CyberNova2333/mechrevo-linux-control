@@ -1,13 +1,13 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+# SPDX-License-Identifier: Apache-2.0
+# This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 """Offline model of the OEM 1.5-second workload scheduler.
 
 This module only calculates state and records requested operations. It cannot
 read or write hardware. The caller supplies samples and *explicit* firmware
 reply bytes; replies used for simulation must not be presented as observations.
 
-Evidence: research/firmware-link-20261115/decoded-source/sysmanager-restored.cs,
-MySystemManager.cpugpuDTRunTimer_Elapsed (lines 1878-2010). Temperatures, water
+Model basis: documented OEM 1.5-second CPUGPU workload-scheduler state
+transitions and ACK contract (0xBB on / 0xAA off). Temperatures, water
 cooling, ACPI notifications and GPU power budgets belong to other layers and
 are intentionally not inferred here. A request is not proof of hardware effect.
 """

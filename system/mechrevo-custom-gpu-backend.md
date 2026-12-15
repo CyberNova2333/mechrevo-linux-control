@@ -31,4 +31,4 @@ v1只读状态不改写、不清理。恢复时才迁移：active仅接受已保
 
 ## 验证
 
-`tests/test_gpu_tuning.py`包含固定OEM字节/顺序断言、DB范围、CPU-only不写GPU、v1迁移、外来接管、pending保存前后错误、读回失败以及每个实际apply/restore写入在接受前后的故障注入。原CPU/风扇与基础档位测试继续执行。实机APPE/DB实验见[官方自定义GPU记录](../research/custom-gpu-20261115/official-custom-gpu.md)；本助手后续生产验收原始记录见[custom-production.json](../research/custom-gpu-20261115/hardware-validation/custom-production.json)：CPU35W+GPU100W/DB15W均值34.981/115.026W，reset归还全部拥有位/风扇RAM/Logo位，旧CPU-only配置不写GPU且最终journal消失。真实睡眠及物理拔电仍不在该记录范围内。
+`tests/test_gpu_tuning.py`包含固定OEM字节/顺序断言、DB范围、CPU-only不写GPU、v1迁移、外来接管、pending保存前后错误、读回失败以及每个实际apply/restore写入在接受前后的故障注入。原CPU/风扇与基础档位测试继续执行。实机APPE/DB与后续生产验收均值记录：CPU35W+GPU100W/DB15W均值34.981/115.026W，reset归还全部拥有位/风扇RAM/Logo位，旧CPU-only配置不写GPU且最终journal消失。真实睡眠及物理拔电仍不在该记录范围内。

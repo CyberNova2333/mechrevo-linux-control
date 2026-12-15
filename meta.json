@@ -13,7 +13,7 @@
   "featured": false,
   "order": 15,
   "repository": "https://github.com/CyberNova2333/mechrevo-linux-control",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "primaryLanguage": "Rust",
   "techStack": [
     "Rust (Tauri 2 / tokio / zbus / native CLI & system helpers)",
@@ -55,10 +55,7 @@
     "iteglow doctor",
     "iteglow cooler status"
   ],
-  "additionalTermsConsent": {
-    "CyberNova": true
-  },
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-15",
   "demoUrl": "https://mechrevo-linux-control.cbnv.me/",
   "demoMode": "sandbox",
   "demoLabel": {

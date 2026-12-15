@@ -1,4 +1,4 @@
-# Portions added/modified by CyberNova are part of MECHREVO Linux Control and licensed under AGPL-3.0-only with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; upstream notices preserved).
+# Portions added/modified by CyberNova are part of MECHREVO Linux Control and licensed under Apache-2.0 (see LICENSE and NOTICE; upstream MIT notices preserved in iteglow/LICENSE).
 """Persist the last-applied LED state so it can be restored later.
 
 Every successful ``iteglow set`` / GUI apply records the parameters in the

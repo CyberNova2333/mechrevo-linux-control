@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+// SPDX-License-Identifier: Apache-2.0
+// This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 //! Native ITE 8291/8233 USB HID protocol, 101-key matrix presets, and hidraw I/O.
 
 use crate::zone_lock::{read_user_json, state_dir, write_user_json, ZoneGuard, MAX_STATE_BYTES};

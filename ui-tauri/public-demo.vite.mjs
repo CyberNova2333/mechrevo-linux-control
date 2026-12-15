@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// MECHREVO Linux Control — see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md.
+// SPDX-License-Identifier: Apache-2.0
+// MECHREVO Linux Control — see LICENSE and NOTICE.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve, relative } from "node:path";
@@ -80,7 +80,7 @@ export function publicDemoPlugin() {
         packages: entries.map(({ name,version,license,texts }) => ({ name,version,license,licenseFiles: texts.map((v) => v.name) })),
       }, null, 2) + "\n" });
       this.emitFile({ type: "asset", fileName: "THIRD_PARTY_NOTICES.txt", source:
-        "MECHREVO Linux Control public demo\nOnly dependencies included in the browser module graph are listed below.\nOriginal licenses apply; project additional terms do not relicense third-party code.\n\n" +
+        "MECHREVO Linux Control public demo\nOnly dependencies included in the browser module graph are listed below.\nOriginal licenses apply; project Apache-2.0 terms do not relicense third-party code.\n\n" +
         entries.map((entry) => "===== " + entry.name + "@" + entry.version + " =====\n" +
           entry.texts.map((item) => "--- " + item.name + " ---\n" + item.text).join("\n\n")).join("\n\n") + "\n" });
     },

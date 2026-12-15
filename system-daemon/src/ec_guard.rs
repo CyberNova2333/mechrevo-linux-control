@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// This file is part of MECHREVO Linux Control and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+// SPDX-License-Identifier: Apache-2.0
+// This file is part of MECHREVO Linux Control and is licensed under Apache-2.0 (see LICENSE and NOTICE).
 //! Root EC recovery guard, WMI event dispatcher (0xB0 mode key, 0xBB thermal safety,
 //! 0xC1 hotkey), and read-only water-cooling EC telemetry publisher, wire-compatible
 //! with `system/mechrevo-profile-helper`.
