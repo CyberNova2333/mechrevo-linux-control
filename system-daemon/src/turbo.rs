@@ -1082,6 +1082,7 @@ mod tests {
 
     #[test]
     fn test_select_tick_combined_and_release_lifecycle() {
+        crate::common::set_test_kernel_release(Some("6.8.0-155-generic"));
         let dir = std::env::temp_dir().join(format!("turbod-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -1107,6 +1108,7 @@ mod tests {
         assert!(!dir.join("turbo.json").exists());
 
         let _ = fs::remove_dir_all(&dir);
+        crate::common::set_test_kernel_release(None);
     }
 
     #[test]

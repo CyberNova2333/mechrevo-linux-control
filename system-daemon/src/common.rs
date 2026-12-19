@@ -50,7 +50,23 @@ pub fn boot_id() -> Result<String, String> {
         .map_err(|e| format!("读取 boot_id 失败: {e}"))
 }
 
+#[cfg(test)]
+thread_local! {
+    static TEST_KERNEL_RELEASE: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub fn set_test_kernel_release(release: Option<&str>) {
+    TEST_KERNEL_RELEASE.with(|cell| {
+        *cell.borrow_mut() = release.map(str::to_string);
+    });
+}
+
 pub fn kernel_release() -> Result<String, String> {
+    #[cfg(test)]
+    if let Some(release) = TEST_KERNEL_RELEASE.with(|cell| cell.borrow().clone()) {
+        return Ok(release);
+    }
     let mut uts: libc::utsname = unsafe { std::mem::zeroed() };
     if unsafe { libc::uname(&mut uts) } != 0 {
         return Err(format!("uname failed: {}", std::io::Error::last_os_error()));

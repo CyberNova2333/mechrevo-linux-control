@@ -485,6 +485,7 @@ mod tests {
 
     #[test]
     fn lifecycle_pre_post_prepare_roundtrip() {
+        crate::common::set_test_kernel_release(Some("6.8.0-155-generic"));
         let dir = std::env::temp_dir().join(format!("lc-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -511,6 +512,7 @@ mod tests {
         // prepare before post must be blocked while quiesced
         // (note: trusted_file checks uid == 0, so skip marker.load under non-root)
         let _ = fs::remove_dir_all(&dir);
+        crate::common::set_test_kernel_release(None);
     }
 
     #[test]
