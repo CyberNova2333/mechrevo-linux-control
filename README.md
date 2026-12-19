@@ -5,6 +5,10 @@
 <h1 align="center">MECHREVO Linux Control (<code>mechrevo-linux-control</code>)</h1>
 
 <p align="center">
+  <strong>简体中文</strong> | <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
   <a href="#核心功能模块"><img src="https://img.shields.io/badge/Runtime-100%25%20Rust%20%2B%20Tauri%202-DE542C.svg" alt="100% Rust + Tauri 2" /></a>
   <a href="#核心功能模块"><img src="https://img.shields.io/badge/UI-Vue%203%20%2B%20Naive%20UI%20%2B%20TS-42B883.svg" alt="Vue 3 + Naive UI + TypeScript" /></a>

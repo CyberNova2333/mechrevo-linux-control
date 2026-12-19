@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "repository": "CyberNova2333/mechrevo-linux-control",
+  "visibility": "public",
+  "category": "app",
+  "description": "面向机械革命耀世系列的 Linux 硬件控制套件：Tauri 2 + Vue 3 桌面控制台、Rust CLI 与系统服务，涵盖灯效、蓝牙水冷、EC 功耗与风扇调校及 NVIDIA 休眠修复。",
+  "topics": [
+    "bluetooth-le",
+    "linux",
+    "mechrevo",
+    "watercooling",
+    "ec-tuning",
+    "nvidia",
+    "rust",
+    "tauri",
+    "vue"
+  ],
+  "homepage": null,
+  "license": "Apache-2.0",
+  "readme": {
+    "primary": "zh-CN",
+    "languages": [
+      "zh-CN",
+      "en"
+    ]
+  },
+  "docsSite": null,
+  "workflows": {
+    "ci": ".github/workflows/checks.yml",
+    "docsPages": null
+  }
+}

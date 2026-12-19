@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   rust-and-ui:
-    name: Rust 全栈测试、Clippy 与 Vue 前端构建
+    name: 运行全栈测试和前端构建
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -158,7 +158,7 @@ jobs:
           done
 
   python-legacy-checks:
-    name: 历史 Python 原型与兼容性单测
+    name: 运行历史兼容性测试
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -188,7 +188,7 @@ jobs:
           fi
 
   package-smoke:
-    name: 多格式发行包构建冒烟测试 (.deb / .rpm / .AppImage)
+    name: 验证打包冒烟测试
     runs-on: ubuntu-24.04
     needs: [rust-and-ui]
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_packaging) }}
